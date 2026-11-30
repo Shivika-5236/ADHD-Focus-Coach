@@ -1,9 +1,8 @@
 import { Response } from 'express';
-import { GoogleGenAI } from '@google/genai';
+import { generateContentWithFallback } from '../utils/gemini';
 import ChatMessage from '../models/ChatMessage';
 import { AuthRequest } from '../middleware/auth';
 import { isDatabaseConnected } from '../utils/db';
-import { localStore } from '../utils/localStore';
 
 interface ChatContext {
   activeTask?: {
@@ -83,16 +82,7 @@ const buildContextSummary = (context?: ChatContext): string => {
 export const getChatHistory = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     if (!isDatabaseConnected()) {
-      const history = req.user?.id ? localStore.getChatHistory(req.user.id) : [];
-      res.json({
-        messages: history.map(m => ({
-          id: m._id,
-          role: m.role,
-          content: m.content,
-          action: m.action,
-          createdAt: m.createdAt,
-        })),
-      });
+      res.status(503).json({ error: 'Database unavailable. Please ensure MongoDB is connected.' });
       return;
     }
     const history = await ChatMessage.find({ userId: req.user?.id })
@@ -116,10 +106,7 @@ export const getChatHistory = async (req: AuthRequest, res: Response): Promise<v
 export const clearChatHistory = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     if (!isDatabaseConnected()) {
-      if (req.user?.id) {
-        localStore.clearChatHistory(req.user.id);
-      }
-      res.json({ message: 'Chat history cleared' });
+      res.status(503).json({ error: 'Database unavailable. Please ensure MongoDB is connected.' });
       return;
     }
     await ChatMessage.deleteMany({ userId: req.user?.id });
@@ -139,7 +126,6 @@ export const handleChat = async (req: AuthRequest, res: Response): Promise<void>
       return;
     }
 
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
     const contextSummary = buildContextSummary(context);
 
     const systemInstruction = `You are Focus Coach, an empathetic, ADHD-specialized executive function coach built into the ADHDFocusCoach app.
@@ -185,8 +171,7 @@ Return ONLY valid JSON matching this schema.`;
       parts: [{ text: typeof m.content === 'string' ? m.content : JSON.stringify(m.content) }]
     }));
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
+    const response = await generateContentWithFallback({
       contents: formattedContents,
       config: {
         systemInstruction,
@@ -249,8 +234,6 @@ Return ONLY valid JSON matching this schema.`;
         ChatMessage.insertMany(docsToInsert).catch(err => {
           console.warn('Chat history persistence warning:', err);
         });
-      } else {
-        localStore.appendChatMessages(docsToInsert);
       }
     }
 

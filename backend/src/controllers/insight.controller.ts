@@ -4,7 +4,6 @@ import FocusSession from '../models/FocusSession';
 import CoachingDigest from '../models/CoachingDigest';
 import { AuthRequest } from '../middleware/auth';
 import { isDatabaseConnected } from '../utils/db';
-import { localStore } from '../utils/localStore';
 
 interface SessionLike {
   durationMinutes: number;
@@ -66,12 +65,13 @@ const buildInsightsPayload = (
     tasksDone: data.tasksDone,
   }));
 
-  const timeOfDayMinutes = { morning: 0, afternoon: 0, evening: 0 };
+  const timeOfDayMinutes = { morning: 0, afternoon: 0, evening: 0, lateNight: 0 };
   completedSessions.forEach(s => {
     const hour = s.startedAt ? new Date(s.startedAt).getHours() : 12;
-    if (hour < 12) timeOfDayMinutes.morning += s.durationMinutes;
-    else if (hour < 17) timeOfDayMinutes.afternoon += s.durationMinutes;
-    else timeOfDayMinutes.evening += s.durationMinutes;
+    if (hour >= 6 && hour < 12) timeOfDayMinutes.morning += s.durationMinutes;
+    else if (hour >= 12 && hour < 17) timeOfDayMinutes.afternoon += s.durationMinutes;
+    else if (hour >= 17 && hour < 22) timeOfDayMinutes.evening += s.durationMinutes;
+    else timeOfDayMinutes.lateNight += s.durationMinutes;
   });
 
   return {
@@ -92,12 +92,7 @@ export const getInsights = async (req: AuthRequest, res: Response): Promise<void
     const userId = req.user?.id;
 
     if (!isDatabaseConnected()) {
-      const allSessions = userId ? localStore.getFocusSessions(userId) : [];
-      const completedSessions = allSessions.filter(s => s.completed);
-      const completedTasks = userId
-        ? localStore.getTasks(userId).filter(t => t.state === 'COMPLETED')
-        : [];
-      res.json(buildInsightsPayload(completedSessions, allSessions, completedTasks));
+      res.status(503).json({ error: 'Database unavailable. Please ensure MongoDB is connected.' });
       return;
     }
 
@@ -118,21 +113,7 @@ export const getInsights = async (req: AuthRequest, res: Response): Promise<void
 export const getDigest = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     if (!isDatabaseConnected()) {
-      const digest = req.user?.id ? localStore.getDigest(req.user.id) : null;
-      if (!digest) {
-        res.json({ digest: null });
-        return;
-      }
-      res.json({
-        digest: {
-          headline: digest.headline,
-          strengths: digest.strengths,
-          watchOuts: digest.watchOuts,
-          nextExperiment: digest.nextExperiment,
-          signature: digest.signature,
-          generatedAt: digest.generatedAt,
-        },
-      });
+      res.status(503).json({ error: 'Database unavailable. Please ensure MongoDB is connected.' });
       return;
     }
 
@@ -175,25 +156,7 @@ export const saveDigest = async (req: AuthRequest, res: Response): Promise<void>
     const resolvedGeneratedAt = generatedAt ? new Date(generatedAt) : new Date();
 
     if (!isDatabaseConnected()) {
-      const saved = localStore.saveDigest({
-        userId: req.user?.id || '',
-        headline: headline.trim(),
-        strengths: cleanStrengths,
-        watchOuts: cleanWatchOuts,
-        nextExperiment: nextExperiment.trim(),
-        signature: typeof signature === 'string' ? signature : '',
-        generatedAt: resolvedGeneratedAt.toISOString(),
-      });
-      res.json({
-        digest: {
-          headline: saved.headline,
-          strengths: saved.strengths,
-          watchOuts: saved.watchOuts,
-          nextExperiment: saved.nextExperiment,
-          signature: saved.signature,
-          generatedAt: saved.generatedAt,
-        },
-      });
+      res.status(503).json({ error: 'Database unavailable. Please ensure MongoDB is connected.' });
       return;
     }
 

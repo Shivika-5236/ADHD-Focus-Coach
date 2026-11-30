@@ -2,13 +2,12 @@ import { Response } from 'express';
 import FocusSession from '../models/FocusSession';
 import { AuthRequest } from '../middleware/auth';
 import { isDatabaseConnected } from '../utils/db';
-import { localStore } from '../utils/localStore';
 
 // GET /api/v1/focus-sessions
 export const getSessions = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     if (!isDatabaseConnected()) {
-      res.json(req.user?.id ? localStore.getFocusSessions(req.user.id) : []);
+      res.status(503).json({ error: 'Database unavailable. Please ensure MongoDB is connected.' });
       return;
     }
     const sessions = await FocusSession.find({ userId: req.user?.id }).sort({ createdAt: -1 }).limit(100);
@@ -29,20 +28,7 @@ export const createSession = async (req: AuthRequest, res: Response): Promise<vo
       return;
     }
     if (!isDatabaseConnected()) {
-      const session = localStore.createFocusSession({
-        userId: req.user?.id || '',
-        taskId: String(taskId),
-        taskTitle: taskTitle || '',
-        plannedMinutes: plannedMinutes || 25,
-        durationMinutes: durationMinutes || 0,
-        completed: Boolean(completed),
-        completedStepsCount: completedStepsCount || 0,
-        totalStepsCount: totalStepsCount || 0,
-        status: status || 'COMPLETED',
-        startedAt: startedAt ? new Date(startedAt).toISOString() : new Date().toISOString(),
-        endedAt: endedAt ? new Date(endedAt).toISOString() : new Date().toISOString(),
-      });
-      res.status(201).json(session);
+      res.status(503).json({ error: 'Database unavailable. Please ensure MongoDB is connected.' });
       return;
     }
     const session = await FocusSession.create({
@@ -69,13 +55,7 @@ export const createSession = async (req: AuthRequest, res: Response): Promise<vo
 export const deleteSession = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     if (!isDatabaseConnected()) {
-      const sessionId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-      const deleted = localStore.deleteFocusSession(sessionId, req.user?.id || '');
-      if (!deleted) {
-        res.status(404).json({ error: 'Session not found' });
-        return;
-      }
-      res.json({ message: 'Session deleted successfully' });
+      res.status(503).json({ error: 'Database unavailable. Please ensure MongoDB is connected.' });
       return;
     }
     const session = await FocusSession.findOneAndDelete({ _id: req.params.id, userId: req.user?.id });

@@ -1,20 +1,21 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   Calendar,
-  CheckSquare,
   FolderKanban,
   PlayCircle,
   BarChart2,
   Users,
   Settings,
-  Database,
   Menu,
   X,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { AuthModal } from './AuthModal';
+import { applyTheme, getStoredTheme, resolveTheme, THEME_CHANGE_EVENT, type ThemePreference } from '../utils/theme';
 
-export type NavTab = 'today' | 'tasks' | 'projects' | 'focus' | 'insights' | 'shared' | 'settings';
+export type NavTab = 'today' | 'projects' | 'focus' | 'insights' | 'shared' | 'settings';
 
 interface SidebarProps {
   currentTab: NavTab;
@@ -23,13 +24,30 @@ interface SidebarProps {
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({ currentTab, setCurrentTab }) => {
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, updateUserPreferences } = useAuth();
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
+  const [resolvedTheme, setResolvedTheme] = useState<'light' | 'dark'>(() => resolveTheme(getStoredTheme()));
+
+  useEffect(() => {
+    const syncTheme = () => {
+      setResolvedTheme(resolveTheme(getStoredTheme()));
+    };
+    window.addEventListener(THEME_CHANGE_EVENT, syncTheme);
+    return () => window.removeEventListener(THEME_CHANGE_EVENT, syncTheme);
+  }, []);
+
+  const handleToggleTheme = () => {
+    const nextPref: ThemePreference = resolvedTheme === 'dark' ? 'Light' : 'Dark';
+    const nextResolved = applyTheme(nextPref);
+    setResolvedTheme(nextResolved);
+    if (isAuthenticated) {
+      void updateUserPreferences({ theme: nextPref });
+    }
+  };
 
   const navItems: { id: NavTab; label: string; icon: React.ReactNode }[] = [
     { id: 'today', label: 'Today', icon: <Calendar size={18} /> },
-    { id: 'tasks', label: 'Tasks', icon: <CheckSquare size={18} /> },
     { id: 'projects', label: 'Projects', icon: <FolderKanban size={18} /> },
     { id: 'focus', label: 'Focus', icon: <PlayCircle size={18} /> },
     { id: 'insights', label: 'Insights', icon: <BarChart2 size={18} /> },
@@ -52,7 +70,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, setCurrentTab }) =
               width: '28px',
               height: '28px',
               borderRadius: 'var(--radius-md)',
-              background: 'var(--color-primary)',
+              background: 'var(--accent-primary)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -66,15 +84,27 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, setCurrentTab }) =
           </span>
         </div>
 
-        <button
-          type="button"
-          className="mobile-menu-btn"
-          onClick={() => setIsMobileNavOpen(prev => !prev)}
-          aria-label={isMobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
-          aria-expanded={isMobileNavOpen}
-        >
-          {isMobileNavOpen ? <X size={20} /> : <Menu size={20} />}
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+          <button
+            type="button"
+            className="mobile-menu-btn"
+            onClick={handleToggleTheme}
+            aria-label={resolvedTheme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            title={resolvedTheme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+          >
+            {resolvedTheme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
+          </button>
+
+          <button
+            type="button"
+            className="mobile-menu-btn"
+            onClick={() => setIsMobileNavOpen(prev => !prev)}
+            aria-label={isMobileNavOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={isMobileNavOpen}
+          >
+            {isMobileNavOpen ? <X size={20} /> : <Menu size={20} />}
+          </button>
+        </div>
       </div>
 
       {/* Mobile Drawer Backdrop */}
@@ -93,7 +123,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, setCurrentTab }) =
                 width: '32px',
                 height: '32px',
                 borderRadius: 'var(--radius-md)',
-                background: 'var(--color-primary)',
+                background: 'var(--accent-primary)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -108,8 +138,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, setCurrentTab }) =
               <span style={{ fontFamily: 'var(--font-display)', fontSize: 'var(--text-lg)', fontWeight: 600, color: 'var(--text-primary)', letterSpacing: '-0.02em', lineHeight: 1.2 }}>
                 FocusCoach
               </span>
-              <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', fontWeight: 500, display: 'flex', alignItems: 'center', gap: '4px', marginTop: '2px' }}>
-                <Database size={10} /> MERN Powered
+              <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)', fontWeight: 500, marginTop: '2px' }}>
+                Calm Focus Companion
               </span>
             </div>
           </div>
@@ -126,7 +156,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, setCurrentTab }) =
                   onClick={() => handleSelectTab(item.id)}
                   aria-current={isActive ? 'page' : undefined}
                 >
-                  <span style={{ color: isActive ? 'var(--primary-text)' : 'var(--text-muted)', display: 'flex', alignItems: 'center' }}>
+                  <span style={{ color: isActive ? 'var(--accent-primary)' : 'var(--text-secondary)', display: 'flex', alignItems: 'center' }}>
                     {item.icon}
                   </span>
                   <span>{item.label}</span>
@@ -136,49 +166,87 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, setCurrentTab }) =
           </nav>
         </div>
 
-        {/* Bottom User Profile */}
-        <button
-          type="button"
-          id="sidebar-user-profile"
-          onClick={() => {
-            setIsAuthModalOpen(true);
-            setIsMobileNavOpen(false);
-          }}
-          className="nav-item-btn"
-          style={{
-            padding: 'var(--space-3) var(--space-2)',
-            borderTop: '1px solid var(--border-subtle)',
-            borderRadius: 'var(--radius-md)',
-            marginTop: 'var(--space-4)',
-          }}
-          title="Manage Account"
-        >
-          <div
+        {/* Bottom Theme Toggle & User Profile */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-2)', marginTop: 'var(--space-4)' }}>
+          <button
+            type="button"
+            id="sidebar-theme-toggle"
+            onClick={handleToggleTheme}
+            className="nav-item-btn"
             style={{
-              width: '32px',
-              height: '32px',
-              borderRadius: 'var(--radius-full)',
-              background: isAuthenticated ? 'var(--color-success)' : 'var(--color-primary)',
-              color: '#FFFFFF',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              fontWeight: 600,
-              fontSize: 'var(--text-sm)',
-              flexShrink: 0,
+              justifyContent: 'space-between',
+              background: 'var(--bg-surface)',
+              border: '1px solid var(--border-subtle)',
             }}
+            aria-label={resolvedTheme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+            title={resolvedTheme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
           >
-            {user ? user.name.charAt(0).toUpperCase() : '?'}
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden', textAlign: 'left' }}>
-            <span style={{ fontSize: 'var(--text-sm)', fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>
-              {user ? user.name : 'Sign In / Account'}
+            <span style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-3)' }}>
+              <span style={{ color: 'var(--accent-primary)', display: 'flex', alignItems: 'center' }}>
+                {resolvedTheme === 'dark' ? <Moon size={16} /> : <Sun size={16} />}
+              </span>
+              <span style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--text-primary)' }}>
+                {resolvedTheme === 'dark' ? 'Dark Mode' : 'Light Mode'}
+              </span>
             </span>
-            <span style={{ fontSize: 'var(--text-xs)', color: isAuthenticated ? 'var(--success-text)' : 'var(--text-muted)' }}>
-              {isAuthenticated ? 'MongoDB Connected' : 'Local / Guest'}
+            <span
+              style={{
+                fontSize: '0.68rem',
+                fontWeight: 600,
+                padding: '2px 7px',
+                borderRadius: 'var(--radius-full)',
+                background: 'var(--bg-surface-elevated)',
+                color: 'var(--text-secondary)',
+                border: '1px solid var(--border-subtle)',
+              }}
+            >
+              Switch
             </span>
-          </div>
-        </button>
+          </button>
+
+          <button
+            type="button"
+            id="sidebar-user-profile"
+            onClick={() => {
+              setIsAuthModalOpen(true);
+              setIsMobileNavOpen(false);
+            }}
+            className="nav-item-btn"
+            style={{
+              padding: 'var(--space-3) var(--space-2)',
+              borderTop: '1px solid var(--border-subtle)',
+              borderRadius: 'var(--radius-md)',
+            }}
+            title="Manage Account"
+          >
+            <div
+              style={{
+                width: '32px',
+                height: '32px',
+                borderRadius: 'var(--radius-full)',
+                background: isAuthenticated ? 'var(--status-success)' : 'var(--bg-surface-elevated)',
+                color: isAuthenticated ? 'var(--text-on-primary)' : 'var(--text-primary)',
+                border: '1px solid var(--border-subtle)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontWeight: 600,
+                fontSize: 'var(--text-sm)',
+                flexShrink: 0,
+              }}
+            >
+              {user ? user.name.charAt(0).toUpperCase() : '?'}
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden', textAlign: 'left' }}>
+              <span style={{ fontSize: 'var(--text-sm)', fontWeight: 600, color: 'var(--text-primary)', whiteSpace: 'nowrap', textOverflow: 'ellipsis', overflow: 'hidden' }}>
+                {user ? user.name : 'Sign In / Account'}
+              </span>
+              <span style={{ fontSize: 'var(--text-xs)', color: isAuthenticated ? 'var(--status-success)' : 'var(--text-muted)' }}>
+                {isAuthenticated ? 'Signed In' : 'Local / Guest'}
+              </span>
+            </div>
+          </button>
+        </div>
       </aside>
 
       <AuthModal isOpen={isAuthModalOpen} onClose={() => setIsAuthModalOpen(false)} />

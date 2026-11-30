@@ -48,14 +48,15 @@ export const StuckRecoveryModal: React.FC = () => {
                   width: '36px',
                   height: '36px',
                   borderRadius: '10px',
-                  background: 'var(--alert-subtle)',
-                  color: 'var(--alert-text)',
+                  background: 'var(--warning-tint)',
+                  border: '1px solid var(--warning-border)',
+                  color: 'var(--status-warning)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <HeartHandshake size={20} color="var(--color-alert)" />
+                <HeartHandshake size={20} color="var(--status-warning)" />
               </div>
               <div>
                 <span className="badge badge-stalled">State: Stalled</span>
@@ -75,7 +76,8 @@ export const StuckRecoveryModal: React.FC = () => {
                 padding: '12px 14px',
                 borderRadius: 'var(--radius-md)',
                 marginBottom: '20px',
-                borderLeft: '3px solid var(--color-alert)',
+                border: '1px solid var(--border-subtle)',
+                borderLeft: '3px solid var(--status-warning)',
                 fontSize: '0.85rem',
               }}
             >
@@ -98,9 +100,9 @@ export const StuckRecoveryModal: React.FC = () => {
                       className={isSelected ? 'btn btn-secondary btn-sm' : 'btn btn-ghost btn-sm'}
                       style={{
                         borderRadius: 'var(--radius-full)',
-                        border: isSelected ? '2px solid var(--color-primary)' : '1px solid var(--border-subtle)',
-                        background: isSelected ? 'var(--primary-subtle)' : 'var(--bg-surface-elevated)',
-                        color: isSelected ? 'var(--primary-text)' : 'var(--text-secondary)',
+                        border: isSelected ? '2px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
+                        background: isSelected ? 'var(--primary-tint)' : 'var(--bg-surface-elevated)',
+                        color: isSelected ? 'var(--accent-primary)' : 'var(--text-secondary)',
                       }}
                     >
                       {reason.icon}
@@ -121,10 +123,6 @@ export const StuckRecoveryModal: React.FC = () => {
                 style={{
                   padding: '12px 18px',
                   fontSize: '0.95rem',
-                  background: activeTask.isProcessing
-                    ? 'var(--border-subtle)'
-                    : 'var(--color-primary)',
-                  transition: 'background 0.2s',
                 }}
               >
                 <Sparkles size={18} />
@@ -187,8 +185,9 @@ export const StuckRecoveryModal: React.FC = () => {
                   width: '36px',
                   height: '36px',
                   borderRadius: '10px',
-                  background: 'var(--primary-subtle)',
-                  color: 'var(--color-primary)',
+                  background: 'var(--primary-tint)',
+                  border: '1px solid var(--primary-border)',
+                  color: 'var(--accent-primary)',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -214,8 +213,8 @@ export const StuckRecoveryModal: React.FC = () => {
                 marginBottom: '18px',
               }}
             >
-              <div style={{ fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--primary-text)', fontWeight: 600, marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <Sparkles size={12} color="var(--color-primary)" /> AI Micromove — just 2 minutes
+              <div style={{ fontSize: '0.72rem', textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--accent-primary)', fontWeight: 600, marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                <Sparkles size={12} color="var(--accent-primary)" /> AI Micromove — just 2 minutes
               </div>
               <p style={{ fontSize: '1.02rem', color: 'var(--text-primary)', fontWeight: 500, lineHeight: 1.55, margin: 0 }}>
                 {activeTask.suggestedNextAction || 'Take 2 minutes to write just one sentence about where you are on this task.'}

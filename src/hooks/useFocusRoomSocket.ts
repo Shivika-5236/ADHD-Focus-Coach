@@ -27,7 +27,44 @@ interface PongServerMsg {
   type: 'PONG';
 }
 
-type ServerMsg = RoomStateServerMsg | ErrorServerMsg | PongServerMsg;
+export interface WebRtcOfferMsg {
+  type: 'webrtc:offer';
+  peerId: string;
+  sdp: RTCSessionDescriptionInit;
+}
+
+export interface WebRtcAnswerMsg {
+  type: 'webrtc:answer';
+  peerId: string;
+  sdp: RTCSessionDescriptionInit;
+}
+
+export interface WebRtcIceCandidateMsg {
+  type: 'webrtc:ice-candidate';
+  peerId: string;
+  candidate: RTCIceCandidateInit;
+}
+
+export interface WebRtcMediaStateMsg {
+  type: 'webrtc:media-state';
+  peerId: string;
+  camEnabled: boolean;
+  micEnabled: boolean;
+}
+
+export interface WebRtcPeerLeftMsg {
+  type: 'webrtc:peer-left';
+  peerId: string;
+}
+
+export type WebRtcInboundMsg =
+  | WebRtcOfferMsg
+  | WebRtcAnswerMsg
+  | WebRtcIceCandidateMsg
+  | WebRtcMediaStateMsg
+  | WebRtcPeerLeftMsg;
+
+type ServerMsg = RoomStateServerMsg | ErrorServerMsg | PongServerMsg | WebRtcInboundMsg;
 
 const HEARTBEAT_INTERVAL_MS = 25_000;
 const BASE_RECONNECT_DELAY_MS = 2_000;
@@ -59,6 +96,11 @@ export function useFocusRoomSocket(
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const heartbeatTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const intentionalCloseRef = useRef<boolean>(false);
+  const webRtcHandlerRef = useRef<((msg: WebRtcInboundMsg) => void) | null>(null);
+
+  const registerWebRtcHandler = useCallback((handler: ((msg: WebRtcInboundMsg) => void) | null) => {
+    webRtcHandlerRef.current = handler;
+  }, []);
 
   useEffect(() => {
     identityRef.current = identity;
@@ -81,6 +123,34 @@ export function useFocusRoomSocket(
   const sendTaskUpdate = useCallback(
     (taskDisplay: string, isPrivate: boolean) => {
       sendPayload({ type: 'UPDATE_TASK', taskDisplay, isPrivate });
+    },
+    [sendPayload]
+  );
+
+  const sendWebRtcOffer = useCallback(
+    (peerId: string, sdp: RTCSessionDescriptionInit) => {
+      sendPayload({ type: 'webrtc:offer', peerId, sdp });
+    },
+    [sendPayload]
+  );
+
+  const sendWebRtcAnswer = useCallback(
+    (peerId: string, sdp: RTCSessionDescriptionInit) => {
+      sendPayload({ type: 'webrtc:answer', peerId, sdp });
+    },
+    [sendPayload]
+  );
+
+  const sendWebRtcIceCandidate = useCallback(
+    (peerId: string, candidate: RTCIceCandidateInit) => {
+      sendPayload({ type: 'webrtc:ice-candidate', peerId, candidate });
+    },
+    [sendPayload]
+  );
+
+  const sendWebRtcMediaState = useCallback(
+    (camEnabled: boolean, micEnabled: boolean) => {
+      sendPayload({ type: 'webrtc:media-state', camEnabled, micEnabled });
     },
     [sendPayload]
   );
@@ -171,6 +241,22 @@ export function useFocusRoomSocket(
             setConnectedRoomCode(msg.roomCode);
           } else if (msg.type === 'ERROR') {
             setRawError(msg.message);
+          } else if (msg.type === 'webrtc:media-state') {
+            setRawParticipants(prev =>
+              prev.map(p =>
+                p.id === msg.peerId
+                  ? { ...p, camEnabled: msg.camEnabled, micEnabled: msg.micEnabled }
+                  : p
+              )
+            );
+            webRtcHandlerRef.current?.(msg);
+          } else if (
+            msg.type === 'webrtc:offer' ||
+            msg.type === 'webrtc:answer' ||
+            msg.type === 'webrtc:ice-candidate' ||
+            msg.type === 'webrtc:peer-left'
+          ) {
+            webRtcHandlerRef.current?.(msg);
           }
         } catch {
           // Ignore malformed server frames
@@ -235,6 +321,11 @@ export function useFocusRoomSocket(
     error,
     sendStatus,
     sendTaskUpdate,
+    sendWebRtcOffer,
+    sendWebRtcAnswer,
+    sendWebRtcIceCandidate,
+    sendWebRtcMediaState,
+    registerWebRtcHandler,
     disconnect,
   };
 }

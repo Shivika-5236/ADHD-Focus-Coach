@@ -1,8 +1,6 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Play, Pause, AlertCircle, CheckCircle2, ArrowRight, Minimize2, Sparkles } from 'lucide-react';
 import { useTaskContext } from '../context/TaskContext';
-import { soundEngine } from '../utils/audioSynthesizer';
-import type { SoundscapeType } from '../utils/audioSynthesizer';
 import { StuckRecoveryModal } from './StuckRecoveryModal';
 import { TransitionModal } from './TransitionModal';
 
@@ -20,8 +18,6 @@ export const FocusSessionView: React.FC = () => {
     toggleStepCompletion,
   } = useTaskContext();
 
-  const [sound, setSound] = useState<SoundscapeType>('none');
-
   if (!isFocusModeActive || !activeTask || !activeSession) return null;
 
   const isPaused = activeTask.state === 'PAUSED';
@@ -36,11 +32,7 @@ export const FocusSessionView: React.FC = () => {
   };
 
   const progressPercent = Math.min(100, Math.round((elapsed / plannedSecs) * 100));
-
-  const handleSoundToggle = (type: SoundscapeType) => {
-    setSound(type);
-    soundEngine.playSoundscape(type);
-  };
+  const strokeDashoffset = ((100 - progressPercent) / 100) * 534;
 
   const activeStep = activeTask.steps.find(s => !s.isCompleted);
 
@@ -51,13 +43,13 @@ export const FocusSessionView: React.FC = () => {
         position: 'fixed',
         inset: 0,
         zIndex: 'var(--z-modal)',
-        background: '#0B1117',
+        background: 'var(--bg-canvas)',
         display: 'flex',
         flexDirection: 'column',
         alignItems: 'center',
         justifyContent: 'space-between',
         padding: 'var(--space-6)',
-        color: '#F1F5F9',
+        color: 'var(--text-primary)',
         animation: 'fadeIn 180ms ease-out',
       }}
     >
@@ -74,38 +66,19 @@ export const FocusSessionView: React.FC = () => {
           >
             {isPaused ? 'Session Paused' : 'Active Focus Block'}
           </span>
-          <span style={{ fontSize: '0.8rem', color: '#E1EEFF', opacity: 0.85 }}>
+          <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
             Single Task Mode
           </span>
         </div>
 
-        {/* Ambient Sound & Exit */}
+        {/* Exit */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-          <div style={{ display: 'flex', gap: '6px', background: 'rgba(225, 238, 255, 0.1)', padding: '4px', borderRadius: 'var(--radius-md)' }}>
-            {(['none', 'rain', 'binaural40hz', 'cafe'] as const).map(type => (
-              <button
-                key={type}
-                id={`focus-sound-btn-${type}`}
-                className="btn btn-ghost"
-                onClick={() => handleSoundToggle(type)}
-                style={{
-                  padding: '4px 10px',
-                  fontSize: '0.75rem',
-                  background: sound === type ? 'var(--color-primary)' : 'transparent',
-                  color: sound === type ? '#FFFFFF' : '#E1EEFF',
-                }}
-              >
-                {type === 'none' ? 'Mute' : type === 'binaural40hz' ? '40Hz' : type}
-              </button>
-            ))}
-          </div>
-
           <button
             id="minimize-focus-btn"
             className="btn btn-ghost"
             onClick={() => endFocusSessionWithoutCompleting()}
             title="Return to dashboard (session stays ready)"
-            style={{ padding: '8px', color: '#E1EEFF' }}
+            style={{ padding: '8px', color: 'var(--text-secondary)' }}
           >
             <Minimize2 size={18} />
           </button>
@@ -124,24 +97,9 @@ export const FocusSessionView: React.FC = () => {
           gap: '24px',
         }}
       >
-        {/* Subtle breathing glow */}
-        <div
-          style={{
-            position: 'absolute',
-            width: '400px',
-            height: '400px',
-            borderRadius: '50%',
-            background: isPaused
-              ? 'radial-gradient(circle, rgba(255, 201, 60, 0.12) 0%, transparent 70%)'
-              : 'radial-gradient(circle, rgba(37, 99, 235, 0.18) 0%, transparent 70%)',
-            pointerEvents: 'none',
-            zIndex: -1,
-          }}
-        />
-
         {/* Task Title (Dominant Element) */}
         <div>
-          <span style={{ fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--color-accent)', fontWeight: 600 }}>
+          <span style={{ fontSize: '0.8rem', textTransform: 'uppercase', letterSpacing: '0.08em', color: 'var(--accent-priority)', fontWeight: 600 }}>
             Current Focus Task
           </span>
           <h1
@@ -153,7 +111,7 @@ export const FocusSessionView: React.FC = () => {
               marginTop: '6px',
               maxWidth: '650px',
               lineHeight: 1.25,
-              color: '#F4F9FF',
+              color: 'var(--text-primary)',
             }}
           >
             {activeTask.title}
@@ -165,8 +123,8 @@ export const FocusSessionView: React.FC = () => {
           <div
             id="focus-current-step-box"
             style={{
-              background: 'rgba(225, 238, 255, 0.08)',
-              border: '1px solid rgba(225, 238, 255, 0.18)',
+              background: 'var(--bg-surface)',
+              border: '1px solid var(--border-subtle)',
               borderRadius: 'var(--radius-lg)',
               padding: '14px 20px',
               display: 'flex',
@@ -176,14 +134,14 @@ export const FocusSessionView: React.FC = () => {
               width: '100%',
             }}
           >
-            <div style={{ color: 'var(--color-accent)' }}>
+            <div style={{ color: 'var(--accent-priority)' }}>
               <Sparkles size={18} />
             </div>
             <div style={{ textAlign: 'left', flex: 1 }}>
-              <div style={{ fontSize: '0.72rem', color: '#E1EEFF', opacity: 0.8, textTransform: 'uppercase' }}>
+              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', textTransform: 'uppercase' }}>
                 Current Sub-Step
               </div>
-              <div style={{ fontSize: '0.95rem', fontWeight: 600, color: '#F4F9FF' }}>{activeStep.title}</div>
+              <div style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-primary)' }}>{activeStep.title}</div>
             </div>
             <button
               id="complete-current-step-btn"
@@ -191,60 +149,76 @@ export const FocusSessionView: React.FC = () => {
               onClick={() => toggleStepCompletion(activeTask.id, activeStep.id)}
               style={{ fontSize: '0.78rem', padding: '6px 12px' }}
             >
-              Done <CheckCircle2 size={14} color="var(--color-success)" />
+              Done <CheckCircle2 size={14} color="var(--status-success)" />
             </button>
           </div>
         ) : (
-          <div style={{ fontSize: '0.88rem', color: '#E1EEFF', opacity: 0.85 }}>
+          <div style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
             All planned sub-steps complete! Finish the task or continue deep work.
           </div>
         )}
 
-        {/* Timer Display */}
-        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-          <div
-            id="focus-timer-display"
-            style={{
-              fontFamily: 'var(--font-display)',
-              fontSize: 'var(--text-timer)',
-              fontWeight: 600,
-              fontVariantNumeric: 'tabular-nums',
-              letterSpacing: '-0.03em',
-              color: isPaused ? 'var(--color-accent)' : '#F1F5F9',
-              lineHeight: 1,
-            }}
-          >
-            {formatTime(remainingSecs)}
+        {/* Circular Progress Ring & Timer Display */}
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' }}>
+          <div style={{ position: 'relative', width: '216px', height: '216px' }}>
+            <svg width="216" height="216" viewBox="0 0 200 200" style={{ transform: 'rotate(-90deg)' }}>
+              <circle
+                cx="100"
+                cy="100"
+                r="85"
+                fill="none"
+                stroke="var(--border-subtle)"
+                strokeWidth="12"
+              />
+              <circle
+                cx="100"
+                cy="100"
+                r="85"
+                fill="none"
+                stroke="var(--accent-primary)"
+                strokeWidth="12"
+                strokeLinecap="round"
+                strokeDasharray="534"
+                strokeDashoffset={strokeDashoffset}
+                style={{ transition: 'stroke-dashoffset 0.5s ease' }}
+              />
+            </svg>
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <div
+                id="focus-timer-display"
+                style={{
+                  fontFamily: 'var(--font-display)',
+                  fontSize: '2.75rem',
+                  fontWeight: 700,
+                  fontVariantNumeric: 'tabular-nums',
+                  letterSpacing: '-0.03em',
+                  color: 'var(--text-primary)',
+                  lineHeight: 1,
+                }}
+              >
+                {formatTime(remainingSecs)}
+              </div>
+              <div style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', marginTop: '6px' }}>
+                {progressPercent}% complete
+              </div>
+            </div>
           </div>
-          <div style={{ fontSize: '0.85rem', color: '#E1EEFF', opacity: 0.8, marginTop: '8px' }}>
+
+          <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
             Elapsed: {formatTime(elapsed)} · Planned: {activeTask.plannedMinutes}m
           </div>
         </div>
 
-        {/* Progress Bar */}
-        <div
-          style={{
-            width: '100%',
-            maxWidth: '380px',
-            height: '8px',
-            background: 'rgba(225, 238, 255, 0.16)',
-            borderRadius: '999px',
-            overflow: 'hidden',
-          }}
-        >
-          <div
-            style={{
-              height: '100%',
-              width: `${progressPercent}%`,
-              background: isPaused
-                ? 'var(--color-accent)'
-                : 'var(--color-primary)',
-              transition: 'width 1s linear',
-            }}
-          />
-        </div>
-
-        {/* Primary Controls (US-005: Pause, Resume, I'm Stuck, Complete) */}
+        {/* Primary Controls — Pause/Resume is the only --accent-primary filled button */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexWrap: 'wrap', justifyContent: 'center' }}>
           {isPaused ? (
             <button
@@ -258,7 +232,7 @@ export const FocusSessionView: React.FC = () => {
           ) : (
             <button
               id="pause-focus-session-btn"
-              className="btn btn-secondary"
+              className="btn btn-primary"
               onClick={pauseFocusSession}
               style={{ padding: '14px 28px', fontSize: '1.05rem', minWidth: '170px' }}
             >
@@ -279,29 +253,29 @@ export const FocusSessionView: React.FC = () => {
           {/* Task Completion Button */}
           <button
             id="complete-task-btn"
-            className="btn btn-success"
+            className="btn btn-secondary"
             onClick={completeActiveTask}
             style={{
               padding: '14px 26px',
               fontSize: '0.98rem',
             }}
           >
-            <CheckCircle2 size={18} /> Complete Task
+            <CheckCircle2 size={18} color="var(--status-success)" /> Complete Task
           </button>
         </div>
       </main>
 
       {/* Bottom Footer Controls */}
-      <footer style={{ width: '100%', maxWidth: '850px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.8rem', color: '#E1EEFF', opacity: 0.85 }}>
+      <footer style={{ width: '100%', maxWidth: '850px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
         <div>
-          ADHD Focus Coach · Distraction-Free Flow
+          FocusCoach · Distraction-Free Flow
         </div>
         <div style={{ display: 'flex', gap: '12px' }}>
           <button
             id="transition-flow-btn"
             className="btn btn-ghost"
             onClick={() => triggerTransitionFlow()}
-            style={{ fontSize: '0.8rem', color: '#E1EEFF' }}
+            style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}
           >
             Finish Block / Transition <ArrowRight size={14} />
           </button>
@@ -309,7 +283,7 @@ export const FocusSessionView: React.FC = () => {
             id="exit-focus-session-btn"
             className="btn btn-ghost"
             onClick={() => endFocusSessionWithoutCompleting()}
-            style={{ fontSize: '0.8rem', color: '#E1EEFF' }}
+            style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}
           >
             End Session
           </button>

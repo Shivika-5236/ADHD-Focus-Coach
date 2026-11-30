@@ -1,25 +1,45 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { AuthProvider } from './context/AuthContext';
 import { TaskProvider, useTaskContext } from './context/TaskContext';
 import { Sidebar, type NavTab } from './components/Sidebar';
 import { TodayDashboard } from './components/TodayDashboard';
-import { TodayFocus } from './components/TodayFocus';
 import { QuickCaptureModal } from './components/QuickCaptureModal';
 import { TaskDetailDrawer } from './components/TaskDetailDrawer';
 import { ProjectMap } from './components/ProjectMap';
 import { WorkInsights } from './components/WorkInsights';
 import { SharedFocusModal } from './components/SharedFocusModal';
+import { SharedRoomMediaOverlay } from './components/SharedRoomMediaOverlay';
 import { FocusSessionDashboard } from './components/FocusSessionDashboard';
 import { SettingsPage } from './components/SettingsPage';
 import { FocusCoachChat } from './components/FocusCoachChat';
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts';
-import { Bot } from 'lucide-react';
+import { api } from './services/api';
+import { Bot, WifiOff, X } from 'lucide-react';
 
 const MainLayout: React.FC = () => {
   const [currentTab, setCurrentTab] = useState<NavTab>('focus');
   const [isQuickCaptureOpen, setIsQuickCaptureOpen] = useState(false);
   const [isChatOpen, setIsChatOpen] = useState(false);
+  const [isDbOffline, setIsDbOffline] = useState(false);
+  const [isOfflineBannerDismissed, setIsOfflineBannerDismissed] = useState(false);
   const { selectedDrawerTaskId, openTaskDrawer } = useTaskContext();
+
+  useEffect(() => {
+    let active = true;
+    api
+      .health()
+      .then(res => {
+        if (active && res?.database !== 'connected') {
+          setIsDbOffline(true);
+        }
+      })
+      .catch(() => {
+        if (active) setIsDbOffline(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const { hud } = useGlobalShortcuts({
     onOpenQuickCapture: () => setIsQuickCaptureOpen(prev => !prev),
@@ -49,16 +69,47 @@ const MainLayout: React.FC = () => {
 
       {/* Main Content Area */}
       <main className="main-content-container">
+        {isDbOffline && !isOfflineBannerDismissed && (
+          <div
+            role="status"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '12px',
+              padding: '10px 14px',
+              marginBottom: '16px',
+              borderRadius: '12px',
+              background: 'var(--warning-tint)',
+              border: '1px solid var(--warning-border)',
+              color: 'var(--status-warning)',
+              fontSize: '0.82rem',
+              fontWeight: 500,
+            }}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+              <WifiOff size={14} />
+              Cloud database is currently offline — your tasks and sessions are safely saved locally on this device.
+            </span>
+            <button
+              type="button"
+              onClick={() => setIsOfflineBannerDismissed(true)}
+              aria-label="Dismiss offline notice"
+              style={{
+                background: 'transparent',
+                border: 'none',
+                color: 'var(--status-warning)',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                padding: '2px',
+              }}
+            >
+              <X size={14} />
+            </button>
+          </div>
+        )}
         {currentTab === 'today' && (
           <TodayDashboard
-            onOpenTaskDetail={id => openTaskDrawer(id)}
-            onOpenQuickCapture={() => setIsQuickCaptureOpen(true)}
-            onStartFocus={() => setCurrentTab('focus')}
-          />
-        )}
-
-        {currentTab === 'tasks' && (
-          <TodayFocus
             onOpenTaskDetail={id => openTaskDrawer(id)}
             onOpenQuickCapture={() => setIsQuickCaptureOpen(true)}
             onStartFocus={() => setCurrentTab('focus')}
@@ -74,7 +125,7 @@ const MainLayout: React.FC = () => {
         )}
 
         {currentTab === 'insights' && (
-          <WorkInsights />
+          <WorkInsights onStartFocus={() => setCurrentTab('focus')} />
         )}
 
         {currentTab === 'shared' && (
@@ -112,6 +163,9 @@ const MainLayout: React.FC = () => {
         </button>
       )}
       <FocusCoachChat isOpen={isChatOpen} onClose={() => setIsChatOpen(false)} />
+
+      {/* Persistent Shared Room Audio & Focus Timer Floating PIP */}
+      <SharedRoomMediaOverlay currentTab={currentTab} />
     </div>
   );
 };

@@ -1,6 +1,7 @@
 export type ThemePreference = 'Light' | 'Dark' | 'System';
 
 const THEME_STORAGE_KEY = 'adhd_focus_theme';
+export const THEME_CHANGE_EVENT = 'adhd-focus-theme-change';
 
 export const getStoredTheme = (): ThemePreference => {
   try {
@@ -33,6 +34,13 @@ export const applyTheme = (pref: ThemePreference): 'light' | 'dark' => {
     localStorage.setItem(THEME_STORAGE_KEY, pref);
   } catch {
     // ignore storage errors
+  }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(
+      new CustomEvent(THEME_CHANGE_EVENT, {
+        detail: { preference: pref, resolved },
+      })
+    );
   }
   return resolved;
 };

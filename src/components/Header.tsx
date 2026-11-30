@@ -1,7 +1,5 @@
 import React, { useState } from 'react';
-import { Sparkles, Plus, Volume2, VolumeX, BarChart3, Map, CheckCircle2, Users, RotateCcw, User as UserIcon, Database } from 'lucide-react';
-import { soundEngine } from '../utils/audioSynthesizer';
-import type { SoundscapeType } from '../utils/audioSynthesizer';
+import { Sparkles, Plus, BarChart3, Map, CheckCircle2, Users, RotateCcw, User as UserIcon } from 'lucide-react';
 import { useTaskContext } from '../context/TaskContext';
 import { useAuth } from '../context/AuthContext';
 import { AuthModal } from './AuthModal';
@@ -15,19 +13,11 @@ interface HeaderProps {
 export const Header: React.FC<HeaderProps> = ({ currentTab, setCurrentTab, onOpenQuickCapture }) => {
   const { isSharedSessionActive, resetToDefaults } = useTaskContext();
   const { user, isAuthenticated } = useAuth();
-  const [soundscape, setSoundscape] = useState<SoundscapeType>('none');
-  const [showSoundMenu, setShowSoundMenu] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
-
-  const handleSoundSelect = (type: SoundscapeType) => {
-    setSoundscape(type);
-    soundEngine.playSoundscape(type);
-    setShowSoundMenu(false);
-  };
 
   return (
     <>
-      <header className="app-header glass-panel" style={{ marginBottom: '24px', padding: '14px 20px' }}>
+      <header className="app-header glass-panel" style={{ marginBottom: '24px', padding: '14px 20px', background: 'var(--bg-sidebar)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '16px' }}>
           {/* Brand */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -36,7 +26,7 @@ export const Header: React.FC<HeaderProps> = ({ currentTab, setCurrentTab, onOpe
                 width: '38px',
                 height: '38px',
                 borderRadius: '10px',
-                background: 'var(--color-primary)',
+                background: 'var(--accent-primary)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -49,16 +39,13 @@ export const Header: React.FC<HeaderProps> = ({ currentTab, setCurrentTab, onOpe
             <div>
               <h1 style={{ fontSize: '1.2rem', fontWeight: 600, letterSpacing: '-0.02em', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 ADHD Focus Coach
-                <span style={{ fontSize: '0.65rem', background: 'var(--primary-subtle)', color: 'var(--primary-text)', padding: '2px 8px', borderRadius: '999px', border: '1px solid var(--primary-border)', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                  <Database size={10} /> MERN + Atlas
-                </span>
               </h1>
               <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Low cognitive friction · One thing at a time</p>
             </div>
           </div>
 
           {/* Navigation Tabs */}
-          <nav style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'var(--bg-surface-elevated)', padding: '4px', borderRadius: 'var(--radius-md)' }}>
+          <nav style={{ display: 'flex', alignItems: 'center', gap: '6px', background: 'var(--bg-surface)', padding: '4px', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-subtle)' }}>
             <button
               id="nav-tab-today"
               className={`btn btn-ghost ${currentTab === 'today' ? 'tab-active' : ''}`}
@@ -66,12 +53,13 @@ export const Header: React.FC<HeaderProps> = ({ currentTab, setCurrentTab, onOpe
               style={{
                 padding: '6px 14px',
                 fontSize: '0.85rem',
-                background: currentTab === 'today' ? 'var(--color-primary)' : 'transparent',
-                color: currentTab === 'today' ? 'var(--text-on-primary)' : 'var(--text-secondary)',
+                background: currentTab === 'today' ? 'var(--bg-surface-elevated)' : 'transparent',
+                color: currentTab === 'today' ? 'var(--text-primary)' : 'var(--text-secondary)',
+                border: currentTab === 'today' ? '1px solid var(--border-subtle)' : '1px solid transparent',
                 boxShadow: currentTab === 'today' ? 'var(--shadow-subtle)' : 'none',
               }}
             >
-              <CheckCircle2 size={16} /> Today's Focus
+              <CheckCircle2 size={16} color={currentTab === 'today' ? 'var(--accent-primary)' : 'currentColor'} /> Today's Focus
             </button>
             <button
               id="nav-tab-projects"
@@ -80,12 +68,13 @@ export const Header: React.FC<HeaderProps> = ({ currentTab, setCurrentTab, onOpe
               style={{
                 padding: '6px 14px',
                 fontSize: '0.85rem',
-                background: currentTab === 'projects' ? 'var(--color-primary)' : 'transparent',
-                color: currentTab === 'projects' ? 'var(--text-on-primary)' : 'var(--text-secondary)',
+                background: currentTab === 'projects' ? 'var(--bg-surface-elevated)' : 'transparent',
+                color: currentTab === 'projects' ? 'var(--text-primary)' : 'var(--text-secondary)',
+                border: currentTab === 'projects' ? '1px solid var(--border-subtle)' : '1px solid transparent',
                 boxShadow: currentTab === 'projects' ? 'var(--shadow-subtle)' : 'none',
               }}
             >
-              <Map size={16} /> Project Map
+              <Map size={16} color={currentTab === 'projects' ? 'var(--accent-primary)' : 'currentColor'} /> Project Map
             </button>
             <button
               id="nav-tab-insights"
@@ -94,12 +83,13 @@ export const Header: React.FC<HeaderProps> = ({ currentTab, setCurrentTab, onOpe
               style={{
                 padding: '6px 14px',
                 fontSize: '0.85rem',
-                background: currentTab === 'insights' ? 'var(--color-primary)' : 'transparent',
-                color: currentTab === 'insights' ? 'var(--text-on-primary)' : 'var(--text-secondary)',
+                background: currentTab === 'insights' ? 'var(--bg-surface-elevated)' : 'transparent',
+                color: currentTab === 'insights' ? 'var(--text-primary)' : 'var(--text-secondary)',
+                border: currentTab === 'insights' ? '1px solid var(--border-subtle)' : '1px solid transparent',
                 boxShadow: currentTab === 'insights' ? 'var(--shadow-subtle)' : 'none',
               }}
             >
-              <BarChart3 size={16} /> Work Insights
+              <BarChart3 size={16} color={currentTab === 'insights' ? 'var(--accent-primary)' : 'currentColor'} /> Work Insights
             </button>
             <button
               id="nav-tab-shared"
@@ -108,20 +98,21 @@ export const Header: React.FC<HeaderProps> = ({ currentTab, setCurrentTab, onOpe
               style={{
                 padding: '6px 14px',
                 fontSize: '0.85rem',
-                background: currentTab === 'shared' ? 'var(--color-primary)' : 'transparent',
-                color: currentTab === 'shared' ? 'var(--text-on-primary)' : 'var(--text-secondary)',
+                background: currentTab === 'shared' ? 'var(--bg-surface-elevated)' : 'transparent',
+                color: currentTab === 'shared' ? 'var(--text-primary)' : 'var(--text-secondary)',
+                border: currentTab === 'shared' ? '1px solid var(--border-subtle)' : '1px solid transparent',
                 boxShadow: currentTab === 'shared' ? 'var(--shadow-subtle)' : 'none',
                 position: 'relative',
               }}
             >
-              <Users size={16} /> Shared Focus
+              <Users size={16} color={currentTab === 'shared' ? 'var(--accent-primary)' : 'currentColor'} /> Shared Focus
               {isSharedSessionActive && (
                 <span
                   style={{
                     width: '7px',
                     height: '7px',
                     borderRadius: '50%',
-                    background: 'var(--color-success)',
+                    background: 'var(--status-success)',
                     position: 'absolute',
                     top: '6px',
                     right: '6px',
@@ -133,81 +124,6 @@ export const Header: React.FC<HeaderProps> = ({ currentTab, setCurrentTab, onOpe
 
           {/* Action Controls */}
           <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-            {/* Ambient Sound Dropdown */}
-            <div style={{ position: 'relative' }}>
-              <button
-                id="soundscape-toggle-btn"
-                className="btn btn-secondary"
-                onClick={() => setShowSoundMenu(!showSoundMenu)}
-                title="Calming Focus Soundscapes"
-                style={{ padding: '8px 12px', fontSize: '0.82rem' }}
-              >
-                {soundscape === 'none' ? <VolumeX size={16} /> : <Volume2 size={16} color="var(--color-primary)" />}
-                <span>{soundscape === 'none' ? 'Ambient Off' : soundscape}</span>
-              </button>
-
-              {showSoundMenu && (
-                <div
-                  className="glass-panel animate-slide-up"
-                  style={{
-                    position: 'absolute',
-                    top: '110%',
-                    right: 0,
-                    width: '200px',
-                    zIndex: 200,
-                    padding: '8px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '4px',
-                  }}
-                >
-                  <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', padding: '4px 8px', fontWeight: 600 }}>
-                    NATIVE SOUNDSCAPES
-                  </div>
-                  <button
-                    id="sound-option-none"
-                    className="btn btn-ghost"
-                    style={{ justifyContent: 'flex-start', fontSize: '0.82rem', padding: '6px 8px' }}
-                    onClick={() => handleSoundSelect('none')}
-                  >
-                    Mute / Off
-                  </button>
-                  <button
-                    id="sound-option-whitenoise"
-                    className="btn btn-ghost"
-                    style={{ justifyContent: 'flex-start', fontSize: '0.82rem', padding: '6px 8px' }}
-                    onClick={() => handleSoundSelect('whitenoise')}
-                  >
-                    🌊 Pink/White Noise
-                  </button>
-                  <button
-                    id="sound-option-rain"
-                    className="btn btn-ghost"
-                    style={{ justifyContent: 'flex-start', fontSize: '0.82rem', padding: '6px 8px' }}
-                    onClick={() => handleSoundSelect('rain')}
-                  >
-                    🌧️ Gentle Rain
-                  </button>
-                  <button
-                    id="sound-option-binaural40hz"
-                    className="btn btn-ghost"
-                    style={{ justifyContent: 'flex-start', fontSize: '0.82rem', padding: '6px 8px' }}
-                    onClick={() => handleSoundSelect('binaural40hz')}
-                  >
-                    🧠 40Hz Gamma Focus
-                  </button>
-                  <button
-                    id="sound-option-cafe"
-                    className="btn btn-ghost"
-                    style={{ justifyContent: 'flex-start', fontSize: '0.82rem', padding: '6px 8px' }}
-                    onClick={() => handleSoundSelect('cafe')}
-                  >
-                    ☕ Cafe Warmth
-                  </button>
-                </div>
-              )}
-            </div>
-
             {/* User Account / Auth Modal Trigger */}
             <button
               id="auth-modal-btn"
@@ -220,10 +136,10 @@ export const Header: React.FC<HeaderProps> = ({ currentTab, setCurrentTab, onOpe
                 alignItems: 'center',
                 gap: '6px',
                 borderColor: isAuthenticated ? 'var(--success-border)' : undefined,
-                background: isAuthenticated ? 'var(--success-subtle)' : undefined,
+                background: isAuthenticated ? 'var(--success-tint)' : undefined,
               }}
             >
-              <UserIcon size={15} color={isAuthenticated ? 'var(--color-success)' : 'var(--text-secondary)'} />
+              <UserIcon size={15} color={isAuthenticated ? 'var(--status-success)' : 'var(--text-secondary)'} />
               <span>{isAuthenticated && user ? user.name.split(' ')[0] : 'Account'}</span>
             </button>
 

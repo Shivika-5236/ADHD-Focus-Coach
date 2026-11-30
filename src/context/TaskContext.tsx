@@ -1,11 +1,11 @@
 import React, { createContext, useContext, useState, useEffect, useMemo, type ReactNode } from 'react';
 import type { Task, TaskState, TaskStep, Project, ActiveFocusSession, SharedParticipant, ProductivityInsights, EndedFocusSession } from '../types/task';
 import { canTransition } from '../utils/stateMachine';
-import { soundEngine } from '../utils/audioSynthesizer';
 import { INITIAL_TASKS, INITIAL_PROJECTS, INITIAL_INSIGHTS } from '../utils/seedData';
 import { api } from '../services/api';
 import { useAuth } from './AuthContext';
 import { useFocusRoomSocket, type SocketConnectionState } from '../hooks/useFocusRoomSocket';
+import { useFocusRoomWebRTC } from '../hooks/useFocusRoomWebRTC';
 import confetti from 'canvas-confetti';
 
 interface TaskContextType {
@@ -98,6 +98,16 @@ interface TaskContextType {
   toggleSharedPrivacy: () => void;
   updateSharedStatus: (status: 'focusing' | 'paused' | 'break') => void;
   updateSharedTaskDisplay: (taskDisplay: string) => void;
+
+  // Shared Room WebRTC Media (Optional Audio/Video)
+  sharedCamEnabled: boolean;
+  sharedMicEnabled: boolean;
+  sharedMediaError: string | null;
+  sharedLocalStream: MediaStream | null;
+  sharedRemoteStreams: Record<string, MediaStream>;
+  toggleSharedCam: () => void;
+  toggleSharedMic: () => void;
+  setSharedMicActive: (enable: boolean) => Promise<void>;
 
   resetToDefaults: () => void;
 }
@@ -250,7 +260,7 @@ export const TaskProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
             id: p._id || p.id,
             name: p.name,
             description: p.description || '',
-            color: p.color || '#0F766E',
+            color: p.color || '#2563EB',
             milestones: (p.milestones || []).map((m: any) => ({
               id: m._id || m.id || `m-${Math.random()}`,
               title: m.title,
@@ -647,13 +657,12 @@ export const TaskProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       }
     }
 
-    soundEngine.playGentleChime();
     try {
       confetti({
         particleCount: 50,
         spread: 60,
         origin: { y: 0.7 },
-        colors: ['#0F766E', '#D97706', '#15803D'],
+        colors: ['#2563EB', '#D97706', '#059669'],
       });
     } catch {
       // non-fatal
@@ -920,7 +929,7 @@ export const TaskProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   };
 
   // Projects
-  const createProject = async (name: string, description: string, color = '#0F766E'): Promise<Project> => {
+  const createProject = async (name: string, description: string, color = '#2563EB'): Promise<Project> => {
     const tempId = `proj-${Date.now()}`;
     const newProject: Project = {
       id: tempId,
@@ -1197,8 +1206,35 @@ export const TaskProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     error: sharedConnectionError,
     sendStatus,
     sendTaskUpdate,
+    sendWebRtcOffer,
+    sendWebRtcAnswer,
+    sendWebRtcIceCandidate,
+    sendWebRtcMediaState,
+    registerWebRtcHandler,
     disconnect: disconnectFocusRoom,
   } = useFocusRoomSocket(sharedRoomCode, sharedIdentity);
+
+  const {
+    camEnabled: sharedCamEnabled,
+    micEnabled: sharedMicEnabled,
+    mediaError: sharedMediaError,
+    localStream: sharedLocalStream,
+    remoteStreams: sharedRemoteStreams,
+    toggleCam: toggleSharedCam,
+    toggleMic: toggleSharedMic,
+    setMicActive: setSharedMicActive,
+  } = useFocusRoomWebRTC({
+    roomCode: sharedRoomCode,
+    selfId: sharedParticipantId,
+    connectionState: sharedConnectionState,
+    participants: sharedParticipants,
+    isStealth: sharedIsPrivate,
+    sendWebRtcOffer,
+    sendWebRtcAnswer,
+    sendWebRtcIceCandidate,
+    sendWebRtcMediaState,
+    registerWebRtcHandler,
+  });
 
   // Auto-broadcast active task changes while connected to a shared room
   useEffect(() => {
@@ -1210,7 +1246,7 @@ export const TaskProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   useEffect(() => {
     if (!sharedRoomCode || sharedConnectionState !== 'connected' || !activeTask) return;
     if (activeTask.state === 'PAUSED') {
-      sendStatus('paused');
+      sendStatus('break');
     } else if (activeTask.state === 'FOCUSING') {
       sendStatus('focusing');
     }
@@ -1229,7 +1265,7 @@ export const TaskProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     if (!normalized) return;
 
     setSharedIsPrivate(isPrivate);
-    setSharedStatus(activeTask?.state === 'PAUSED' ? 'paused' : 'focusing');
+    setSharedStatus(activeTask?.state === 'PAUSED' ? 'break' : 'focusing');
     if (options?.displayName !== undefined) setSharedDisplayName(options.displayName);
     if (options?.avatar) setSharedAvatar(options.avatar);
     if (options?.taskDisplay !== undefined) setSharedCustomTask(options.taskDisplay);
@@ -1340,6 +1376,15 @@ export const TaskProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         toggleSharedPrivacy,
         updateSharedStatus,
         updateSharedTaskDisplay,
+
+        sharedCamEnabled,
+        sharedMicEnabled,
+        sharedMediaError,
+        sharedLocalStream,
+        sharedRemoteStreams,
+        toggleSharedCam,
+        toggleSharedMic,
+        setSharedMicActive,
 
         resetToDefaults,
       }}

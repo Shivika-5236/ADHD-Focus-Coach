@@ -12,16 +12,22 @@ import {
   WifiOff,
   Loader2,
   Plus,
-  ArrowRight,
   Coffee,
-  Pause,
   Play,
+  Video,
+  VideoOff,
+  Mic,
+  MicOff,
+  Calendar,
+  Pencil,
 } from 'lucide-react';
 import { useTaskContext } from '../context/TaskContext';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
+import { MediaStreamVideo } from './SharedRoomMediaOverlay';
+import { AddFocusSessionModal } from './AddFocusSessionModal';
 
-const AVATAR_OPTIONS = ['🌟', '🎯', '⚡', '🧠', '🌿', '🚀'];
+const AVATAR_OPTIONS = ['⭐', '🎯', '⚡', '🧠', '🌿', '🚀'];
 const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 interface ActiveRoom {
@@ -56,13 +62,27 @@ export const SharedFocusModal: React.FC = () => {
     toggleSharedPrivacy,
     updateSharedStatus,
     updateSharedTaskDisplay,
+    sharedCamEnabled,
+    sharedMicEnabled,
+    sharedMediaError,
+    sharedLocalStream,
+    sharedRemoteStreams,
+    toggleSharedCam,
+    toggleSharedMic,
+    setSharedMicActive,
   } = useTaskContext();
+
+  const pttTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const isPttHoldRef = React.useRef(false);
+  const suppressMicClickRef = React.useRef(false);
 
   // Lobby form state
   const [joinCodeInput, setJoinCodeInput] = useState('');
   const [displayNameInput, setDisplayNameInput] = useState(user?.name || '');
-  const [selectedAvatar, setSelectedAvatar] = useState('🌟');
+  const [selectedAvatar, setSelectedAvatar] = useState('⭐');
   const [joinPrivate, setJoinPrivate] = useState(false);
+  const [isAvatarPopoverOpen, setIsAvatarPopoverOpen] = useState(false);
+  const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
 
   // Active room UI state
   const [copiedCode, setCopiedCode] = useState(false);
@@ -163,6 +183,37 @@ export const SharedFocusModal: React.FC = () => {
     updateSharedTaskDisplay(taskDraft);
   };
 
+  const handleMicPointerDown = () => {
+    if (sharedIsPrivate || sharedMicEnabled) return;
+    isPttHoldRef.current = false;
+    suppressMicClickRef.current = false;
+    if (pttTimerRef.current) clearTimeout(pttTimerRef.current);
+    pttTimerRef.current = setTimeout(() => {
+      isPttHoldRef.current = true;
+      suppressMicClickRef.current = true;
+      void setSharedMicActive(true);
+    }, 220);
+  };
+
+  const handleMicPointerEnd = () => {
+    if (pttTimerRef.current) {
+      clearTimeout(pttTimerRef.current);
+      pttTimerRef.current = null;
+    }
+    if (isPttHoldRef.current) {
+      isPttHoldRef.current = false;
+      void setSharedMicActive(false);
+    }
+  };
+
+  const handleMicClick = () => {
+    if (suppressMicClickRef.current) {
+      suppressMicClickRef.current = false;
+      return;
+    }
+    toggleSharedMic();
+  };
+
   const getElapsedMinutes = (elapsedMinutes: number, joinedAt?: number): number => {
     if (!joinedAt) return elapsedMinutes;
     return Math.max(0, Math.floor((nowMs - joinedAt) / 60_000));
@@ -172,23 +223,26 @@ export const SharedFocusModal: React.FC = () => {
     switch (sharedConnectionState) {
       case 'connected':
         return {
-          label: 'Live · Connected',
-          color: 'var(--success-text)',
-          bg: 'var(--success-subtle)',
-          icon: <Wifi size={13} color="var(--color-success)" />,
+          label: 'Live',
+          color: 'var(--status-success)',
+          bg: 'var(--success-tint)',
+          border: 'var(--success-border)',
+          icon: <Wifi size={13} color="var(--status-success)" />,
         };
       case 'connecting':
         return {
           label: 'Connecting…',
-          color: 'var(--accent-text)',
-          bg: 'var(--accent-subtle)',
+          color: 'var(--accent-priority)',
+          bg: 'var(--priority-tint)',
+          border: 'var(--priority-border)',
           icon: <Loader2 size={13} className="animate-spin" />,
         };
       case 'reconnecting':
         return {
           label: 'Reconnecting…',
-          color: 'var(--accent-text)',
-          bg: 'var(--accent-subtle)',
+          color: 'var(--status-warning)',
+          bg: 'var(--warning-tint)',
+          border: 'var(--warning-border)',
           icon: <Loader2 size={13} className="animate-spin" />,
         };
       default:
@@ -196,15 +250,15 @@ export const SharedFocusModal: React.FC = () => {
           label: 'Offline',
           color: 'var(--text-muted)',
           bg: 'var(--bg-surface-elevated)',
+          border: 'var(--border-subtle)',
           icon: <WifiOff size={13} />,
         };
     }
   })();
 
   const statusMeta = (status: 'focusing' | 'paused' | 'break') => {
-    if (status === 'focusing') return { label: 'Focusing', color: 'var(--primary-text)' };
-    if (status === 'paused') return { label: 'Paused', color: 'var(--accent-text)' };
-    return { label: 'On Break', color: 'var(--success-text)' };
+    if (status === 'focusing') return { label: 'Focusing', color: 'var(--accent-primary)' };
+    return { label: 'Break', color: 'var(--status-success)' };
   };
 
   const roomsList = Array.isArray(activeRooms) ? activeRooms : [];
@@ -213,354 +267,260 @@ export const SharedFocusModal: React.FC = () => {
   return (
     <div className="page-shell animate-fade-in">
       {!isSharedSessionActive ? (
-        <>
-          {/* Header */}
-          <div className="page-header">
+        <div className="shared-lobby-page">
+          {/* 1. Header Row (With Inline Schedule Button) */}
+          <div className="shared-lobby-header">
             <div>
-              <h1 className="page-title">Shared Focus</h1>
-              <p className="page-subtitle">
-                Real-time silent body doubling. Work side by side with live presence.
+              <h1 className="shared-lobby-title">Shared Focus</h1>
+              <p className="shared-lobby-subtitle">
+                Silent body doubling. Work side-by-side with live presence.
               </p>
             </div>
             <button
-              id="create-shared-room-header-btn"
-              onClick={handleCreateRoom}
-              className="btn btn-primary"
+              id="schedule-shared-focus-btn"
+              type="button"
+              onClick={() => setIsScheduleModalOpen(true)}
+              className="shared-lobby-schedule-btn"
             >
-              <Plus size={16} /> Create Room
+              <Calendar size={15} /> Schedule Shared Focus
             </button>
           </div>
 
-          {/* Main Setup & Join Card */}
-          <div className="white-card" style={{ padding: '36px 28px', marginBottom: '32px' }}>
-            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', marginBottom: '28px' }}>
-              <div
-                style={{
-                  width: '60px',
-                  height: '60px',
-                  borderRadius: '16px',
-                  background: 'var(--primary-subtle)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  marginBottom: '14px',
-                }}
-              >
-                <Users size={30} color="var(--color-primary)" />
-              </div>
-              <h2 style={{ fontSize: '1.35rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '8px' }}>
-                Focus Together in Real Time
-              </h2>
-              <p style={{ color: 'var(--text-secondary)', fontSize: '0.92rem', maxWidth: '520px', margin: 0 }}>
-                Start a silent body-doubling room and share the 4-character room code, or join an existing session below. Up to 8 co-workers per room.
-              </p>
-            </div>
-
-            {/* Identity & Privacy Row */}
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                gap: '16px',
-                maxWidth: '720px',
-                margin: '0 auto 24px',
-                padding: '18px',
-                borderRadius: '12px',
-                background: 'var(--bg-surface-elevated)',
-                border: '1px solid var(--border-subtle)',
-              }}
-            >
-              <div>
-                <label
-                  htmlFor="shared-display-name-input"
-                  style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}
-                >
-                  Display Name
-                </label>
-                <input
-                  id="shared-display-name-input"
-                  type="text"
-                  value={displayNameInput}
-                  onChange={e => setDisplayNameInput(e.target.value)}
-                  placeholder={user?.name || 'Focus Guest'}
-                  maxLength={40}
-                  style={{
-                    width: '100%',
-                    padding: '9px 12px',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-subtle)',
-                    background: 'var(--bg-input)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.88rem',
-                  }}
-                />
+          <div className="shared-lobby-stack">
+            {/* 2. Card 1: Lobby Setup (Full-Width 2-Column Internal Grid) */}
+            <div className="shared-lobby-card">
+              <div className="shared-lobby-card-header">
+                <h2 className="shared-lobby-card-title">Lobby Setup</h2>
               </div>
 
-              <div>
-                <span style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '6px' }}>
-                  Avatar
-                </span>
-                <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-                  {AVATAR_OPTIONS.map(emoji => (
+              <div className="shared-lobby-grid">
+                {/* Left Column: Identity & Primary Action */}
+                <div className="shared-lobby-col">
+                  <div className="shared-lobby-identity-row">
+                    <div className="shared-lobby-avatar-wrap">
+                      <button
+                        id="shared-avatar-picker-btn"
+                        type="button"
+                        onClick={() => setIsAvatarPopoverOpen(prev => !prev)}
+                        aria-label="Choose avatar"
+                        className="shared-lobby-avatar-btn"
+                      >
+                        <span>{selectedAvatar}</span>
+                        <span className="shared-lobby-avatar-edit-badge">
+                          <Pencil size={10} />
+                        </span>
+                      </button>
+
+                      {isAvatarPopoverOpen && (
+                        <div className="shared-lobby-avatar-popover" role="listbox" aria-label="Avatar options">
+                          {AVATAR_OPTIONS.map(emoji => (
+                            <button
+                              key={emoji}
+                              type="button"
+                              onClick={() => {
+                                setSelectedAvatar(emoji);
+                                setIsAvatarPopoverOpen(false);
+                              }}
+                              aria-label={`Select avatar ${emoji}`}
+                              className={`shared-lobby-avatar-option ${selectedAvatar === emoji ? 'is-selected' : ''}`}
+                            >
+                              {emoji}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <label htmlFor="shared-display-name-input" className="shared-lobby-label">
+                        Display Name
+                      </label>
+                      <input
+                        id="shared-display-name-input"
+                        type="text"
+                        className="shared-lobby-input"
+                        value={displayNameInput}
+                        onChange={e => setDisplayNameInput(e.target.value)}
+                        placeholder={user?.name || 'Focus Guest'}
+                        maxLength={40}
+                      />
+                    </div>
+                  </div>
+
+                  <button
+                    id="create-shared-room-btn"
+                    type="button"
+                    onClick={handleCreateRoom}
+                    className="shared-lobby-primary-btn"
+                  >
+                    <Plus size={16} /> Start Focus Room
+                  </button>
+                </div>
+
+                {/* Right Column: Privacy & Join by Code */}
+                <div className="shared-lobby-col">
+                  <div className="shared-lobby-stealth-row">
+                    <div>
+                      <div style={{ fontSize: '0.92rem', fontWeight: 600, color: 'var(--lobby-text)' }}>
+                        Stealth Mode
+                      </div>
+                      <div style={{ fontSize: '0.8rem', color: 'var(--lobby-text-secondary)', marginTop: '2px' }}>
+                        Hide your active task from others
+                      </div>
+                    </div>
                     <button
-                      key={emoji}
+                      id="shared-join-private-checkbox"
                       type="button"
-                      onClick={() => setSelectedAvatar(emoji)}
-                      aria-label={`Select avatar ${emoji}`}
-                      style={{
-                        width: '36px',
-                        height: '36px',
-                        borderRadius: '8px',
-                        fontSize: '1.1rem',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        cursor: 'pointer',
-                        border: selectedAvatar === emoji ? '2px solid var(--color-primary)' : '1px solid var(--border-subtle)',
-                        background: selectedAvatar === emoji ? 'var(--primary-subtle)' : 'var(--bg-surface)',
-                      }}
+                      role="switch"
+                      aria-checked={joinPrivate}
+                      aria-label="Toggle Stealth Mode"
+                      onClick={() => setJoinPrivate(prev => !prev)}
+                      className={`shared-lobby-switch ${joinPrivate ? 'is-on' : ''}`}
                     >
-                      {emoji}
+                      <span className="shared-lobby-switch-thumb" />
                     </button>
-                  ))}
+                  </div>
+
+                  <div className="shared-lobby-divider">OR JOIN WITH CODE</div>
+
+                  <form
+                    onSubmit={e => {
+                      e.preventDefault();
+                      handleJoinRoom();
+                    }}
+                    className="shared-lobby-code-form"
+                  >
+                    <input
+                      id="shared-room-code-input"
+                      type="text"
+                      className="shared-lobby-code-input"
+                      value={joinCodeInput}
+                      onChange={e =>
+                        setJoinCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4))
+                      }
+                      placeholder="ENTER 4-CHAR CODE"
+                      maxLength={4}
+                    />
+                    <button
+                      id="join-shared-room-btn"
+                      type="submit"
+                      disabled={!joinCodeInput.trim()}
+                      className="shared-lobby-join-btn"
+                    >
+                      Join Room
+                    </button>
+                  </form>
                 </div>
               </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-                <label
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: '10px',
-                    cursor: 'pointer',
-                    fontSize: '0.85rem',
-                    fontWeight: 600,
-                    color: 'var(--text-primary)',
-                  }}
-                >
-                  <input
-                    id="shared-join-private-checkbox"
-                    type="checkbox"
-                    checked={joinPrivate}
-                    onChange={e => setJoinPrivate(e.target.checked)}
-                    style={{ width: '16px', height: '16px', accentColor: 'var(--color-primary)' }}
-                  />
-                  <span>Stealth Mode</span>
-                </label>
-                <span style={{ fontSize: '0.76rem', color: 'var(--text-muted)', marginTop: '4px' }}>
-                  Hide your task title from others in the room
-                </span>
-              </div>
             </div>
 
-            {/* Create or Join Controls */}
-            <div
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: '12px',
-                justifyContent: 'center',
-                alignItems: 'center',
-              }}
-            >
-              <button
-                id="create-shared-room-btn"
-                onClick={handleCreateRoom}
-                className="btn btn-primary"
-                style={{
-                  padding: '11px 24px',
-                  borderRadius: '8px',
-                  fontWeight: 600,
-                  fontSize: '0.92rem',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '8px',
-                  cursor: 'pointer',
-                }}
-              >
-                <Plus size={16} /> Create New Room
-              </button>
-
-              <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)', fontWeight: 500 }}>or</span>
-
-              <form
-                onSubmit={e => {
-                  e.preventDefault();
-                  handleJoinRoom();
-                }}
-                style={{ display: 'flex', gap: '8px', alignItems: 'center' }}
-              >
-                <input
-                  id="shared-room-code-input"
-                  type="text"
-                  value={joinCodeInput}
-                  onChange={e => setJoinCodeInput(e.target.value.toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 16))}
-                  placeholder="Enter code (e.g. A7K9)"
-                  style={{
-                    width: '185px',
-                    padding: '10px 12px',
-                    borderRadius: '8px',
-                    border: '1px solid var(--border-subtle)',
-                    background: 'var(--bg-input)',
-                    color: 'var(--text-primary)',
-                    fontSize: '0.9rem',
-                    fontWeight: 600,
-                    letterSpacing: '0.06em',
-                    textTransform: 'uppercase',
-                  }}
-                />
+            {/* 3. Card 2: Live Active Rooms (Full-Width Stacked Below) */}
+            <div className="shared-lobby-card">
+              <div className="shared-lobby-card-header">
+                <h2 className="shared-lobby-card-title">Live Active Rooms</h2>
                 <button
-                  id="join-shared-room-btn"
-                  type="submit"
-                  disabled={!joinCodeInput.trim()}
-                  className="btn btn-secondary"
+                  id="refresh-active-rooms-btn"
+                  type="button"
+                  onClick={() => void fetchActiveRooms()}
+                  disabled={isLoadingRooms}
+                  aria-label="Refresh active rooms"
+                  title="Refresh active rooms"
+                  className="shared-lobby-refresh-btn"
+                >
+                  <RefreshCw size={15} className={isLoadingRooms ? 'animate-spin' : ''} />
+                </button>
+              </div>
+
+              {roomsError && (
+                <div
                   style={{
-                    padding: '10px 18px',
-                    borderRadius: '8px',
-                    fontWeight: 600,
-                    fontSize: '0.9rem',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px',
+                    padding: '12px 16px',
+                    marginBottom: '14px',
+                    borderRadius: '10px',
+                    border: '1px solid var(--warning-border)',
+                    background: 'var(--warning-tint)',
+                    color: 'var(--status-warning)',
+                    fontSize: '0.84rem',
                   }}
                 >
-                  Join <ArrowRight size={15} />
-                </button>
-              </form>
-            </div>
-          </div>
+                  {roomsError}
+                </div>
+              )}
 
-          {/* Live Active Rooms List */}
-          <div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', padding: '0 4px' }}>
-              <h3 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
-                Live Active Rooms
-                {roomsList.length > 0 && (
-                  <span
-                    style={{
-                      fontSize: '0.74rem',
-                      fontWeight: 600,
-                      padding: '2px 8px',
-                      borderRadius: '999px',
-                      background: 'var(--success-subtle)',
-                      color: 'var(--success-text)',
-                      border: '1px solid var(--color-success)',
-                    }}
-                  >
-                    {roomsList.length} Live
-                  </span>
-                )}
-              </h3>
-              <button
-                id="refresh-active-rooms-btn"
-                onClick={() => void fetchActiveRooms()}
-                disabled={isLoadingRooms}
-                className="btn btn-secondary"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  padding: '6px 12px',
-                  borderRadius: '8px',
-                  fontSize: '0.8rem',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
-              >
-                <RefreshCw size={13} className={isLoadingRooms ? 'animate-spin' : ''} />
-                Refresh
-              </button>
-            </div>
-
-            {roomsError && (
-              <div
-                className="white-card"
-                style={{
-                  padding: '16px 20px',
-                  marginBottom: '14px',
-                  borderColor: 'var(--color-alert)',
-                  background: 'var(--alert-subtle)',
-                  color: 'var(--alert-text)',
-                  fontSize: '0.85rem',
-                }}
-              >
-                {roomsError}
-              </div>
-            )}
-
-            {roomsList.length === 0 ? (
-              <div className="white-card" style={{ padding: '32px', textAlign: 'center', color: 'var(--text-muted)' }}>
-                <Users size={32} style={{ marginBottom: '10px', opacity: 0.4 }} />
-                <p style={{ fontSize: '0.9rem', margin: 0 }}>
-                  No live rooms active right now. Create a room and share the code to start focusing together!
-                </p>
-              </div>
-            ) : (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '14px' }}>
-                {roomsList.map(room => {
-                  const isFull = room.participantCount >= room.maxParticipants;
-                  return (
-                    <div
-                      key={room.roomCode}
-                      className="white-card"
-                      style={{
-                        padding: '18px 20px',
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        gap: '12px',
-                      }}
-                    >
-                      <div>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
+              {roomsList.length === 0 ? (
+                <div className="shared-lobby-empty">
+                  <div className="shared-lobby-empty-icon">
+                    <Users size={26} />
+                  </div>
+                  <h3 style={{ fontSize: '1rem', fontWeight: 600, color: 'var(--lobby-text)', margin: '0 0 6px 0' }}>
+                    No live rooms active
+                  </h3>
+                  <p style={{ fontSize: '0.86rem', color: 'var(--lobby-text-secondary)', margin: 0, maxWidth: '420px' }}>
+                    Start a room above and share the code to start focusing together!
+                  </p>
+                </div>
+              ) : (
+                <div className="shared-lobby-room-list">
+                  {roomsList.map(room => {
+                    const isFull = room.participantCount >= room.maxParticipants;
+                    return (
+                      <div key={room.roomCode} className="shared-lobby-room-row">
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
                           <span
                             style={{
-                              fontSize: '1rem',
-                              fontWeight: 700,
-                              letterSpacing: '0.06em',
-                              color: 'var(--text-primary)',
-                            }}
-                          >
-                            {room.roomCode}
-                          </span>
-                          <span
-                            style={{
-                              fontSize: '0.72rem',
-                              fontWeight: 600,
-                              color: 'var(--primary-text)',
+                              width: '36px',
+                              height: '36px',
+                              borderRadius: '9999px',
+                              background: 'var(--lobby-blue-tint)',
+                              border: '1px solid var(--lobby-blue-border)',
                               display: 'inline-flex',
                               alignItems: 'center',
-                              gap: '4px',
+                              justifyContent: 'center',
+                              fontSize: '1rem',
+                              flexShrink: 0,
                             }}
                           >
-                            <Circle size={7} fill="var(--color-primary)" color="var(--color-primary)" /> {room.focusingCount} focusing
+                            👥
                           </span>
+                          <div style={{ minWidth: 0 }}>
+                            <div
+                              style={{
+                                fontSize: '0.95rem',
+                                fontWeight: 600,
+                                color: 'var(--lobby-text)',
+                                fontFamily: 'var(--font-mono)',
+                                letterSpacing: '0.05em',
+                              }}
+                            >
+                              {room.roomCode}
+                            </div>
+                            <div style={{ fontSize: '0.8rem', color: 'var(--lobby-text-secondary)' }}>
+                              {room.participantCount}/{room.maxParticipants} focusing
+                            </div>
+                          </div>
                         </div>
-                        <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                          {room.participantCount} / {room.maxParticipants} co-workers
-                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleJoinRoom(room.roomCode)}
+                          disabled={isFull}
+                          className="shared-lobby-join-btn"
+                        >
+                          {isFull ? 'Full' : 'Join'}
+                        </button>
                       </div>
-                      <button
-                        onClick={() => handleJoinRoom(room.roomCode)}
-                        disabled={isFull}
-                        className={isFull ? 'btn btn-secondary' : 'btn btn-primary'}
-                        style={{
-                          padding: '8px 14px',
-                          borderRadius: '8px',
-                          fontSize: '0.82rem',
-                          fontWeight: 600,
-                          cursor: isFull ? 'not-allowed' : 'pointer',
-                        }}
-                      >
-                        {isFull ? 'Full' : 'Join'}
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
-        </>
+
+          <AddFocusSessionModal
+            isOpen={isScheduleModalOpen}
+            onClose={() => setIsScheduleModalOpen(false)}
+          />
+        </div>
       ) : (
         /* Active Live WebSocket Room View */
         <div className="white-card" style={{ padding: '28px' }}>
@@ -587,6 +547,7 @@ export const SharedFocusModal: React.FC = () => {
                     padding: '4px 10px',
                     borderRadius: '999px',
                     background: connectionBadge.bg,
+                    border: `1px solid ${connectionBadge.border}`,
                     color: connectionBadge.color,
                     fontSize: '0.76rem',
                     fontWeight: 600,
@@ -615,12 +576,21 @@ export const SharedFocusModal: React.FC = () => {
                     cursor: 'pointer',
                   }}
                 >
-                  ROOM: {sharedRoomCode}
-                  {copiedCode ? <Check size={13} color="var(--color-success)" /> : <Copy size={13} />}
+                  {copiedCode ? (
+                    <>
+                      <span style={{ color: 'var(--status-success)' }}>Copied</span>
+                      <Check size={13} color="var(--status-success)" />
+                    </>
+                  ) : (
+                    <>
+                      ROOM: {sharedRoomCode}
+                      <Copy size={13} />
+                    </>
+                  )}
                 </button>
 
                 <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontWeight: 500 }}>
-                  {participantsList.length} / 8 Co-Workers Active
+                  {participantsList.length} / 8 Active
                 </span>
               </div>
 
@@ -629,23 +599,76 @@ export const SharedFocusModal: React.FC = () => {
               </h3>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
               <button
-                id="toggle-shared-privacy-btn"
+                id="toggle-shared-cam-btn"
+                type="button"
                 className="btn btn-secondary"
-                onClick={toggleSharedPrivacy}
-                style={{ fontSize: '0.82rem', padding: '8px 14px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                disabled={sharedIsPrivate}
+                onClick={toggleSharedCam}
+                title={
+                  sharedIsPrivate
+                    ? 'Disable Stealth Mode to use camera'
+                    : sharedCamEnabled
+                      ? 'Turn camera off'
+                      : 'Turn camera on (optional)'
+                }
+                style={{
+                  fontSize: '0.8rem',
+                  padding: '7px 12px',
+                  borderRadius: '999px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  borderColor: sharedCamEnabled ? 'var(--accent-primary)' : undefined,
+                  background: sharedCamEnabled ? 'var(--primary-tint)' : undefined,
+                  color: sharedCamEnabled ? 'var(--accent-primary)' : undefined,
+                  opacity: sharedIsPrivate ? 0.55 : 1,
+                }}
               >
-                {sharedIsPrivate ? <Shield size={14} color="var(--color-success)" /> : <ShieldOff size={14} />}
-                {sharedIsPrivate ? 'Stealth: ON' : 'Stealth: OFF'}
+                {sharedCamEnabled ? <Video size={14} /> : <VideoOff size={14} />}
+                {sharedCamEnabled ? 'Cam On' : 'Cam Off'}
               </button>
+
+              <button
+                id="toggle-shared-mic-btn"
+                type="button"
+                className="btn btn-secondary"
+                disabled={sharedIsPrivate}
+                onPointerDown={handleMicPointerDown}
+                onPointerUp={handleMicPointerEnd}
+                onPointerCancel={handleMicPointerEnd}
+                onPointerLeave={handleMicPointerEnd}
+                onClick={handleMicClick}
+                title={
+                  sharedIsPrivate
+                    ? 'Disable Stealth Mode to use microphone'
+                    : 'Click to toggle mic, or press & hold for Push-to-Talk'
+                }
+                style={{
+                  fontSize: '0.8rem',
+                  padding: '7px 12px',
+                  borderRadius: '999px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                  borderColor: sharedMicEnabled ? 'var(--accent-primary)' : undefined,
+                  background: sharedMicEnabled ? 'var(--primary-tint)' : undefined,
+                  color: sharedMicEnabled ? 'var(--accent-primary)' : undefined,
+                  opacity: sharedIsPrivate ? 0.55 : 1,
+                }}
+              >
+                {sharedMicEnabled ? <Mic size={14} /> : <MicOff size={14} />}
+                {sharedMicEnabled ? 'Mic On' : 'Mic Off'}
+              </button>
+
               <button
                 id="leave-shared-room-btn"
                 className="btn btn-danger"
                 onClick={leaveSharedSession}
-                style={{ fontSize: '0.82rem', padding: '8px 14px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
+                style={{ fontSize: '0.8rem', padding: '7px 14px', borderRadius: '999px', display: 'inline-flex', alignItems: 'center', gap: '6px' }}
               >
-                <LogOut size={14} /> Leave Room
+                <LogOut size={14} /> Leave
               </button>
             </div>
           </div>
@@ -656,15 +679,33 @@ export const SharedFocusModal: React.FC = () => {
               style={{
                 padding: '12px 16px',
                 borderRadius: '10px',
-                background: 'var(--alert-subtle)',
-                border: '1px solid var(--color-alert)',
-                color: 'var(--alert-text)',
+                background: 'var(--warning-tint)',
+                border: '1px solid var(--warning-border)',
+                color: 'var(--status-warning)',
                 fontSize: '0.84rem',
                 fontWeight: 500,
                 marginBottom: '18px',
               }}
             >
               {sharedConnectionError}
+            </div>
+          )}
+
+          {/* Media Permission / Device Alert */}
+          {sharedMediaError && (
+            <div
+              style={{
+                padding: '10px 14px',
+                borderRadius: '10px',
+                background: 'var(--warning-tint)',
+                border: '1px solid var(--warning-border)',
+                color: 'var(--status-warning)',
+                fontSize: '0.82rem',
+                fontWeight: 500,
+                marginBottom: '16px',
+              }}
+            >
+              {sharedMediaError}
             </div>
           )}
 
@@ -690,11 +731,13 @@ export const SharedFocusModal: React.FC = () => {
               {(
                 [
                   { id: 'focusing', label: 'Focusing', icon: <Play size={12} /> },
-                  { id: 'paused', label: 'Paused', icon: <Pause size={12} /> },
                   { id: 'break', label: 'Break', icon: <Coffee size={12} /> },
                 ] as const
               ).map(opt => {
-                const isActive = sharedStatus === opt.id;
+                const isActive =
+                  opt.id === 'focusing'
+                    ? sharedStatus === 'focusing'
+                    : sharedStatus === 'break' || sharedStatus === 'paused';
                 return (
                   <button
                     key={opt.id}
@@ -710,9 +753,9 @@ export const SharedFocusModal: React.FC = () => {
                       fontSize: '0.8rem',
                       fontWeight: 600,
                       cursor: 'pointer',
-                      border: isActive ? '1px solid var(--color-primary)' : '1px solid var(--border-subtle)',
-                      background: isActive ? 'var(--color-primary)' : 'var(--bg-surface)',
-                      color: isActive ? 'var(--text-on-primary)' : 'var(--text-secondary)',
+                      border: isActive ? '1px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
+                      background: isActive ? 'var(--primary-tint)' : 'var(--bg-surface)',
+                      color: isActive ? 'var(--accent-primary)' : 'var(--text-secondary)',
                     }}
                   >
                     {opt.icon}
@@ -720,12 +763,24 @@ export const SharedFocusModal: React.FC = () => {
                   </button>
                 );
               })}
+
+              <button
+                id="toggle-shared-privacy-btn"
+                type="button"
+                className="btn btn-secondary"
+                onClick={toggleSharedPrivacy}
+                style={{ fontSize: '0.78rem', padding: '6px 11px', display: 'inline-flex', alignItems: 'center', gap: '5px' }}
+              >
+                {sharedIsPrivate ? <Shield size={13} color="var(--status-success)" /> : <ShieldOff size={13} />}
+                {sharedIsPrivate ? 'Stealth: ON' : 'Stealth: OFF'}
+              </button>
             </div>
 
             <form onSubmit={handleTaskDraftSubmit} style={{ display: 'flex', gap: '8px', flex: '1 1 260px', maxWidth: '420px' }}>
               <input
                 id="shared-task-display-input"
                 type="text"
+                className="input-text"
                 value={taskDraft}
                 onChange={e => setTaskDraft(e.target.value)}
                 placeholder={
@@ -739,9 +794,6 @@ export const SharedFocusModal: React.FC = () => {
                   flex: 1,
                   padding: '7px 12px',
                   borderRadius: '8px',
-                  border: '1px solid var(--border-subtle)',
-                  background: 'var(--bg-input)',
-                  color: 'var(--text-primary)',
                   fontSize: '0.82rem',
                   opacity: sharedIsPrivate ? 0.6 : 1,
                 }}
@@ -774,72 +826,136 @@ export const SharedFocusModal: React.FC = () => {
               </p>
             </div>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '14px' }}>
+            <div className="shared-room-grid">
               {participantsList.map(participant => {
                 const isSelf = participant.id === sharedParticipantId;
                 const sMeta = statusMeta(participant.status);
                 const mins = getElapsedMinutes(participant.elapsedMinutes, participant.joinedAt);
+                const camOn = isSelf ? sharedCamEnabled : Boolean(participant.camEnabled);
+                const micOn = isSelf ? sharedMicEnabled : Boolean(participant.micEnabled);
+                const videoStream = isSelf
+                  ? sharedCamEnabled
+                    ? sharedLocalStream
+                    : null
+                  : participant.camEnabled
+                    ? sharedRemoteStreams[participant.id] ?? null
+                    : null;
+                const hasVideo = Boolean(
+                  camOn && videoStream && videoStream.getVideoTracks().length > 0
+                );
 
                 return (
                   <div
                     key={participant.id}
                     style={{
                       padding: '16px',
-                      background: isSelf ? 'var(--primary-subtle)' : 'var(--bg-surface-elevated)',
-                      border: isSelf ? '1px solid var(--color-primary)' : '1px solid var(--border-subtle)',
+                      background: 'var(--bg-surface-elevated)',
+                      border: isSelf ? '1px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
                       borderRadius: 'var(--radius-md)',
                       display: 'flex',
-                      alignItems: 'center',
+                      flexDirection: 'column',
                       gap: '12px',
                     }}
                   >
-                    <div style={{ fontSize: '1.8rem', lineHeight: 1 }}>{participant.avatar}</div>
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '3px' }}>
-                        <strong
+                    {hasVideo && (
+                      <div
+                        style={{
+                          position: 'relative',
+                          width: '120px',
+                          height: '80px',
+                          borderRadius: '10px',
+                          overflow: 'hidden',
+                          background: 'var(--bg-canvas)',
+                          border: '1px solid var(--border-subtle)',
+                          alignSelf: 'flex-start',
+                        }}
+                      >
+                        <MediaStreamVideo
+                          stream={videoStream}
+                          muted={true}
+                          mirrored={isSelf}
+                        />
+                        {!micOn && (
+                          <span
+                            title="Microphone muted"
+                            style={{
+                              position: 'absolute',
+                              right: '6px',
+                              bottom: '6px',
+                              width: '20px',
+                              height: '20px',
+                              borderRadius: '6px',
+                              background: 'var(--bg-surface)',
+                              opacity: 0.9,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              color: 'var(--text-muted)',
+                            }}
+                          >
+                            <MicOff size={11} />
+                          </span>
+                        )}
+                      </div>
+                    )}
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
+                      <div style={{ fontSize: '1.8rem', lineHeight: 1 }}>{participant.avatar}</div>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '3px' }}>
+                          <strong
+                            style={{
+                              fontSize: '0.9rem',
+                              color: 'var(--text-primary)',
+                              whiteSpace: 'nowrap',
+                              overflow: 'hidden',
+                              textOverflow: 'ellipsis',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px',
+                            }}
+                          >
+                            {participant.name}
+                            {isSelf && (
+                              <span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--accent-primary)', marginLeft: '2px' }}>
+                                (You)
+                              </span>
+                            )}
+                            {micOn && (
+                              <span title="Microphone active" style={{ display: 'inline-flex', alignItems: 'center' }}>
+                                <Mic size={11} color="var(--accent-primary)" />
+                              </span>
+                            )}
+                          </strong>
+                          <span
+                            style={{
+                              fontSize: '0.72rem',
+                              fontWeight: 600,
+                              color: sMeta.color,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '4px',
+                              flexShrink: 0,
+                            }}
+                          >
+                            <Circle size={8} fill="currentColor" /> {sMeta.label}
+                          </span>
+                        </div>
+                        <div
                           style={{
-                            fontSize: '0.9rem',
-                            color: 'var(--text-primary)',
+                            fontSize: '0.8rem',
+                            color: participant.isPrivate ? 'var(--text-muted)' : 'var(--text-secondary)',
+                            fontStyle: participant.isPrivate ? 'italic' : 'normal',
                             whiteSpace: 'nowrap',
                             overflow: 'hidden',
                             textOverflow: 'ellipsis',
                           }}
                         >
-                          {participant.name}
-                          {isSelf && (
-                            <span style={{ fontSize: '0.72rem', fontWeight: 600, color: 'var(--primary-text)', marginLeft: '6px' }}>
-                              (You)
-                            </span>
-                          )}
-                        </strong>
-                        <span
-                          style={{
-                            fontSize: '0.72rem',
-                            fontWeight: 600,
-                            color: sMeta.color,
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '4px',
-                            flexShrink: 0,
-                          }}
-                        >
-                          <Circle size={8} fill="currentColor" /> {sMeta.label}
-                        </span>
-                      </div>
-                      <div
-                        style={{
-                          fontSize: '0.8rem',
-                          color: participant.isPrivate ? 'var(--text-muted)' : 'var(--text-secondary)',
-                          fontStyle: participant.isPrivate ? 'italic' : 'normal',
-                          whiteSpace: 'nowrap',
-                          overflow: 'hidden',
-                          textOverflow: 'ellipsis',
-                        }}
-                      >
-                        {participant.taskDisplay}
-                      </div>
-                      <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)', marginTop: '4px' }}>
-                        {mins === 0 ? 'Just joined' : `In room for ${mins}m`}
+                          {participant.taskDisplay}
+                        </div>
+                        <div style={{ fontSize: '0.73rem', color: 'var(--text-muted)', marginTop: '4px' }}>
+                          {mins === 0 ? 'Just joined' : `In room for ${mins}m`}
+                        </div>
                       </div>
                     </div>
                   </div>

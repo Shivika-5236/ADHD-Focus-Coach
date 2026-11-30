@@ -324,7 +324,7 @@ export const api = {
       averageAccuracyRate: number;
       recoverySuccessCount: number;
       avgSessionDuration: number;
-      timeOfDayMinutes: { morning: number; afternoon: number; evening: number };
+      timeOfDayMinutes: { morning: number; afternoon: number; evening: number; lateNight?: number };
       dailyHistory: { dayLabel: string; focusMinutes: number; tasksDone: number }[];
       recentSessions: {
         taskTitle: string;

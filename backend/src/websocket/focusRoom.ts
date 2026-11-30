@@ -16,11 +16,22 @@ interface RoomClient {
   status: ParticipantStatus;
   taskDisplay: string;
   isPrivate: boolean;
+  camEnabled: boolean;
+  micEnabled: boolean;
   joinedAt: number;
 }
 
 // Inbound message types (client → server)
-type InboundMsgType = 'JOIN' | 'LEAVE' | 'UPDATE_STATUS' | 'UPDATE_TASK' | 'PING';
+type InboundMsgType =
+  | 'JOIN'
+  | 'LEAVE'
+  | 'UPDATE_STATUS'
+  | 'UPDATE_TASK'
+  | 'PING'
+  | 'webrtc:offer'
+  | 'webrtc:answer'
+  | 'webrtc:ice-candidate'
+  | 'webrtc:media-state';
 
 interface InboundMessage {
   type: InboundMsgType;
@@ -31,6 +42,11 @@ interface InboundMessage {
   status?: ParticipantStatus;
   taskDisplay?: string;
   isPrivate?: boolean;
+  peerId?: string;
+  sdp?: unknown;
+  candidate?: unknown;
+  camEnabled?: boolean;
+  micEnabled?: boolean;
 }
 
 // Outbound message types (server → client)
@@ -41,6 +57,8 @@ export interface ParticipantSnapshot {
   status: ParticipantStatus;
   taskDisplay: string;
   isPrivate: boolean;
+  camEnabled: boolean;
+  micEnabled: boolean;
   elapsedMinutes: number;
   joinedAt: number;
 }
@@ -67,7 +85,32 @@ interface PongMsg {
   type: 'PONG';
 }
 
-type OutboundMsg = RoomStateMsg | ErrorMsg | PongMsg;
+interface WebRtcSignalMsg {
+  type: 'webrtc:offer' | 'webrtc:answer' | 'webrtc:ice-candidate';
+  peerId: string;
+  sdp?: unknown;
+  candidate?: unknown;
+}
+
+interface WebRtcMediaStateMsg {
+  type: 'webrtc:media-state';
+  peerId: string;
+  camEnabled: boolean;
+  micEnabled: boolean;
+}
+
+interface WebRtcPeerLeftMsg {
+  type: 'webrtc:peer-left';
+  peerId: string;
+}
+
+type OutboundMsg =
+  | RoomStateMsg
+  | ErrorMsg
+  | PongMsg
+  | WebRtcSignalMsg
+  | WebRtcMediaStateMsg
+  | WebRtcPeerLeftMsg;
 
 // ─── In-memory room registry ──────────────────────────────────────────────────
 
@@ -102,6 +145,8 @@ function toSnapshot(client: RoomClient): ParticipantSnapshot {
     status: client.status,
     taskDisplay: client.isPrivate ? 'Focusing in stealth mode' : client.taskDisplay,
     isPrivate: client.isPrivate,
+    camEnabled: client.camEnabled,
+    micEnabled: client.micEnabled,
     elapsedMinutes: calcElapsedMinutes(client.joinedAt),
     joinedAt: client.joinedAt,
   };
@@ -156,6 +201,18 @@ function broadcastRoomState(roomCode: string): void {
 function send(ws: WebSocket, msg: OutboundMsg): void {
   if (ws.readyState === WebSocket.OPEN) {
     ws.send(JSON.stringify(msg));
+  }
+}
+
+function broadcastToRoom(roomCode: string, msg: OutboundMsg, excludeParticipantId?: string): void {
+  const room = rooms.get(roomCode);
+  if (!room || room.size === 0) return;
+  const payload = JSON.stringify(msg);
+  for (const client of room) {
+    if (excludeParticipantId && client.participantId === excludeParticipantId) continue;
+    if (client.ws.readyState === WebSocket.OPEN) {
+      client.ws.send(payload);
+    }
   }
 }
 
@@ -231,8 +288,11 @@ export function createWebSocketServer(server: http.Server): WebSocketServer {
             const prevRoom = rooms.get(boundClient.roomCode);
             if (prevRoom) {
               prevRoom.delete(boundClient);
-              pruneRoom(boundClient.roomCode);
-              broadcastRoomState(boundClient.roomCode);
+              const prevCode = boundClient.roomCode;
+              const prevId = boundClient.participantId;
+              pruneRoom(prevCode);
+              broadcastToRoom(prevCode, { type: 'webrtc:peer-left', peerId: prevId });
+              broadcastRoomState(prevCode);
             }
           }
 
@@ -248,6 +308,8 @@ export function createWebSocketServer(server: http.Server): WebSocketServer {
             status: validStatus,
             taskDisplay: (msg.taskDisplay ?? 'Focused Deep Work').trim().slice(0, 100) || 'Focused Deep Work',
             isPrivate: Boolean(msg.isPrivate),
+            camEnabled: false,
+            micEnabled: false,
             joinedAt: preservedJoinedAt ?? Date.now(),
           };
 
@@ -284,10 +346,45 @@ export function createWebSocketServer(server: http.Server): WebSocketServer {
           if (room) {
             room.delete(boundClient);
             const leftCode = boundClient.roomCode;
+            const leftId = boundClient.participantId;
             boundClient = null;
             pruneRoom(leftCode);
+            broadcastToRoom(leftCode, { type: 'webrtc:peer-left', peerId: leftId });
             broadcastRoomState(leftCode);
           }
+          break;
+        }
+
+        case 'webrtc:offer':
+        case 'webrtc:answer':
+        case 'webrtc:ice-candidate': {
+          if (!boundClient || !msg.peerId) return;
+          const room = rooms.get(boundClient.roomCode);
+          if (!room) return;
+          for (const target of room) {
+            if (target.participantId === msg.peerId && target.ws.readyState === WebSocket.OPEN) {
+              send(target.ws, {
+                type: msg.type,
+                peerId: boundClient.participantId,
+                ...(msg.sdp !== undefined ? { sdp: msg.sdp } : {}),
+                ...(msg.candidate !== undefined ? { candidate: msg.candidate } : {}),
+              });
+              break;
+            }
+          }
+          break;
+        }
+
+        case 'webrtc:media-state': {
+          if (!boundClient) return;
+          boundClient.camEnabled = Boolean(msg.camEnabled);
+          boundClient.micEnabled = Boolean(msg.micEnabled);
+          broadcastToRoom(boundClient.roomCode, {
+            type: 'webrtc:media-state',
+            peerId: boundClient.participantId,
+            camEnabled: boundClient.camEnabled,
+            micEnabled: boundClient.micEnabled,
+          });
           break;
         }
 
@@ -307,7 +404,9 @@ export function createWebSocketServer(server: http.Server): WebSocketServer {
         if (room) {
           room.delete(boundClient);
           const leftCode = boundClient.roomCode;
+          const leftId = boundClient.participantId;
           pruneRoom(leftCode);
+          broadcastToRoom(leftCode, { type: 'webrtc:peer-left', peerId: leftId });
           broadcastRoomState(leftCode);
         }
         boundClient = null;

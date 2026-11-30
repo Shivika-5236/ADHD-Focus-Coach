@@ -4,7 +4,6 @@ import jwt from 'jsonwebtoken';
 import User, { DEFAULT_USER_PREFERENCES, IUserPreferences } from '../models/User';
 import { AuthRequest } from '../middleware/auth';
 import { isDatabaseConnected } from '../utils/db';
-import { localStore } from '../utils/localStore';
 
 const getJwtSecret = (): string => process.env.JWT_SECRET || 'adhd-focus-coach-secret';
 
@@ -96,18 +95,7 @@ export const register = async (req: Request, res: Response): Promise<void> => {
     const normalizedEmail = email.trim().toLowerCase();
 
     if (!isDatabaseConnected()) {
-      const existing = localStore.findUserByEmail(normalizedEmail);
-      if (existing) {
-        res.status(400).json({ error: 'An account with this email already exists' });
-        return;
-      }
-      const passwordHash = await bcrypt.hash(password, 12);
-      const localUser = localStore.createUser({
-        name: name.trim(),
-        email: normalizedEmail,
-        passwordHash,
-      });
-      res.status(201).json(buildAuthPayload(localUser));
+      res.status(503).json({ error: 'Database unavailable. Please ensure MongoDB is connected.' });
       return;
     }
 
@@ -141,20 +129,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
     const normalizedEmail = email.trim().toLowerCase();
 
     if (!isDatabaseConnected()) {
-      const localUser = localStore.findUserByEmail(normalizedEmail);
-      if (!localUser) {
-        res.status(503).json({
-          error:
-            'MongoDB Atlas is unreachable and no offline account exists for this email. Please Sign Up, continue as Guest, or check DATABASE_URL in backend/.env.',
-        });
-        return;
-      }
-      const valid = Boolean(localUser.passwordHash) && (await bcrypt.compare(password, localUser.passwordHash));
-      if (!valid) {
-        res.status(400).json({ error: 'Invalid email or password' });
-        return;
-      }
-      res.json(buildAuthPayload(localUser));
+      res.status(503).json({ error: 'Database unavailable. Please ensure MongoDB is connected.' });
       return;
     }
 
@@ -178,19 +153,7 @@ export const login = async (req: Request, res: Response): Promise<void> => {
 export const getMe = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     if (!isDatabaseConnected()) {
-      const localUser = req.user?.id ? localStore.findUserById(req.user.id) : undefined;
-      if (!localUser) {
-        res.status(404).json({ error: 'User not found' });
-        return;
-      }
-      res.json({
-        user: {
-          id: localUser._id,
-          name: localUser.name,
-          email: localUser.email,
-          preferences: formatPreferences(localUser.preferences),
-        },
-      });
+      res.status(503).json({ error: 'Database unavailable. Please ensure MongoDB is connected.' });
       return;
     }
 
@@ -216,12 +179,7 @@ export const getMe = async (req: AuthRequest, res: Response): Promise<void> => {
 export const getPreferences = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     if (!isDatabaseConnected()) {
-      const localUser = req.user?.id ? localStore.findUserById(req.user.id) : undefined;
-      if (!localUser) {
-        res.status(404).json({ error: 'User not found' });
-        return;
-      }
-      res.json({ preferences: formatPreferences(localUser.preferences) });
+      res.status(503).json({ error: 'Database unavailable. Please ensure MongoDB is connected.' });
       return;
     }
 
@@ -242,14 +200,7 @@ export const updatePreferences = async (req: AuthRequest, res: Response): Promis
     const body = (req.body ?? {}) as Partial<IUserPreferences>;
 
     if (!isDatabaseConnected()) {
-      const localUser = req.user?.id ? localStore.findUserById(req.user.id) : undefined;
-      if (!localUser) {
-        res.status(404).json({ error: 'User not found' });
-        return;
-      }
-      const merged = mergePreferences(localUser.preferences, body);
-      localStore.updateUserPreferences(localUser._id, merged);
-      res.json({ preferences: merged });
+      res.status(503).json({ error: 'Database unavailable. Please ensure MongoDB is connected.' });
       return;
     }
 

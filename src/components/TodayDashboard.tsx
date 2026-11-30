@@ -96,15 +96,15 @@ export const TodayDashboard: React.FC<TodayDashboardProps> = ({ onOpenTaskDetail
               id="your-next-focus-card"
               className="card"
               style={{
-                borderLeft: '4px solid var(--color-accent)',
+                borderLeft: '4px solid var(--accent-priority)',
                 padding: 'var(--space-6)',
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 'var(--space-4)',
               }}
             >
-              <div style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--accent-text)', letterSpacing: '0.04em', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
-                <span style={{ width: '8px', height: '8px', borderRadius: 'var(--radius-full)', background: 'var(--color-accent)', display: 'inline-block' }} />
+              <div style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--accent-priority)', letterSpacing: '0.04em', textTransform: 'uppercase', display: 'flex', alignItems: 'center', gap: 'var(--space-2)' }}>
+                <span style={{ width: '8px', height: '8px', borderRadius: 'var(--radius-full)', background: 'var(--accent-priority)', display: 'inline-block' }} />
                 Your next focus
               </div>
 
@@ -114,12 +114,12 @@ export const TodayDashboard: React.FC<TodayDashboardProps> = ({ onOpenTaskDetail
                     width: '40px',
                     height: '40px',
                     borderRadius: 'var(--radius-md)',
-                    background: 'var(--primary-subtle)',
+                    background: 'var(--primary-tint)',
                     border: '1px solid var(--primary-border)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    color: 'var(--primary-text)',
+                    color: 'var(--accent-primary)',
                     flexShrink: 0,
                     marginTop: '2px',
                   }}
@@ -181,7 +181,7 @@ export const TodayDashboard: React.FC<TodayDashboardProps> = ({ onOpenTaskDetail
                 textAlign: 'center',
               }}
             >
-              <Sparkles size={28} color="var(--color-primary)" style={{ marginBottom: 'var(--space-3)' }} />
+              <Sparkles size={28} color="var(--accent-primary)" style={{ marginBottom: 'var(--space-3)' }} />
               <h3 style={{ fontSize: 'var(--text-lg)', color: 'var(--text-primary)', marginBottom: 'var(--space-2)' }}>All caught up</h3>
               <p style={{ fontSize: 'var(--text-sm)', color: 'var(--text-secondary)', margin: '0 auto var(--space-4)' }}>
                 No active tasks scheduled for today. Capture a new priority to get started.
@@ -234,22 +234,11 @@ export const TodayDashboard: React.FC<TodayDashboardProps> = ({ onOpenTaskDetail
 
                       <button
                         id={`play-task-${task.id}`}
+                        className="task-row-play-btn"
                         onClick={e => {
                           e.stopPropagation();
                           startFocusSession(task.id);
                           onStartFocus?.();
-                        }}
-                        style={{
-                          width: '36px',
-                          height: '36px',
-                          borderRadius: 'var(--radius-full)',
-                          background: 'var(--color-primary)',
-                          color: 'var(--text-on-primary)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          boxShadow: 'var(--shadow-subtle)',
-                          transition: 'background-color var(--transition-fast)',
                         }}
                         title="Start Focus"
                         aria-label={`Start focus on ${task.title}`}
@@ -292,7 +281,7 @@ export const TodayDashboard: React.FC<TodayDashboardProps> = ({ onOpenTaskDetail
                     cx="55"
                     cy="55"
                     r={radius}
-                    stroke="var(--color-primary)"
+                    stroke="var(--status-success)"
                     strokeWidth="10"
                     strokeDasharray={circumference}
                     strokeDashoffset={strokeDashoffset}
@@ -325,12 +314,12 @@ export const TodayDashboard: React.FC<TodayDashboardProps> = ({ onOpenTaskDetail
             {/* Stats list */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-3)', fontSize: 'var(--text-sm)' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', color: 'var(--text-primary)', fontWeight: 500 }}>
-                <Check size={16} color="var(--color-success)" strokeWidth={2.5} />
+                <Check size={16} color="var(--status-success)" strokeWidth={2.5} />
                 <span id="stat-completed-count">{completedCount} completed</span>
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: 'var(--space-2)', color: 'var(--text-primary)', fontWeight: 500 }}>
-                <Check size={16} color="var(--color-primary)" strokeWidth={2.5} />
+                <Check size={16} color="var(--accent-primary)" strokeWidth={2.5} />
                 <span id="stat-remaining-count">{remainingCount} remaining</span>
               </div>
 
@@ -341,7 +330,7 @@ export const TodayDashboard: React.FC<TodayDashboardProps> = ({ onOpenTaskDetail
             </div>
           </div>
 
-          {/* Motivation Quote Card */}
+          {/* Motivation Quote Card — no colored left border so it never competes with priority task card */}
           <div
             id="motivation-quote-card"
             className="card"
@@ -350,7 +339,6 @@ export const TodayDashboard: React.FC<TodayDashboardProps> = ({ onOpenTaskDetail
               display: 'flex',
               flexDirection: 'column',
               gap: 'var(--space-3)',
-              borderLeft: '4px solid var(--color-accent)',
             }}
           >
             <h4
@@ -358,13 +346,13 @@ export const TodayDashboard: React.FC<TodayDashboardProps> = ({ onOpenTaskDetail
               style={{
                 fontSize: 'var(--text-sm)',
                 fontWeight: 600,
-                color: 'var(--text-primary)',
+                color: 'var(--text-secondary)',
                 display: 'flex',
                 alignItems: 'center',
                 gap: 'var(--space-2)',
               }}
             >
-              <Quote size={15} color="var(--color-accent)" /> Today's Quote
+              <Quote size={15} color="var(--text-muted)" /> Today's Quote
             </h4>
 
             <p

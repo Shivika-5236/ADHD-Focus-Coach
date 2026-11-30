@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { GoogleGenAI } from '@google/genai';
+import { generateContentWithFallback } from '../utils/gemini';
 
 interface BreakdownStep {
   title: string;
@@ -24,8 +24,6 @@ export const breakdown = async (req: Request, res: Response): Promise<void> => {
     const targetMinutes = typeof plannedMinutes === 'number' && plannedMinutes > 0
       ? plannedMinutes
       : 25;
-
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
     const systemInstruction = `You are an ADHD-friendly productivity coach. Your job is to break tasks into 3–5 concrete, actionable micro-steps that feel achievable and reduce overwhelm.
 
@@ -54,8 +52,7 @@ The first step must have "isCurrent": true. All others must have "isCurrent": fa
 
     const userPrompt = `${contextParts.join('\n')}\n\nBreak this task into 3–5 ADHD-friendly micro-steps. Step 1 must be a ≤2 minute zero-resistance starter action. Steps should sum to roughly ${targetMinutes} minutes total.`;
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
+    const response = await generateContentWithFallback({
       contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
       config: {
         systemInstruction,
@@ -112,8 +109,6 @@ export const unstick = async (req: Request, res: Response): Promise<void> => {
       return;
     }
 
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-
     const systemInstruction = `You are an ADHD-aware productivity coach helping someone who feels stuck on a task.
 Your job is to generate exactly one tiny, concrete, 2-minute "micromove" that removes the specific friction they're feeling.
 
@@ -139,8 +134,7 @@ Examples by reason:
 
     const userPrompt = `${contextLines.join('\n')}\n\nGenerate a single 2-minute micromove to get them unstuck. Return JSON only.`;
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
+    const response = await generateContentWithFallback({
       contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
       config: {
         systemInstruction,
@@ -200,7 +194,6 @@ export const parseBrainDump = async (req: Request, res: Response): Promise<void>
           .slice(0, 30)
       : [];
 
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
     const systemInstruction = `You are an ADHD-friendly executive function assistant that turns messy, unstructured brain dumps into a single clean, actionable, auto-scaffolded task.
 
@@ -237,8 +230,7 @@ Schema:
 
     const userPrompt = `Raw brain dump:\n"""\n${rawText.trim()}\n"""${projectContext}\n\nParse and scaffold this brain dump into a clean ADHD-friendly task. Return JSON only.`;
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
+    const response = await generateContentWithFallback({
       contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
       config: {
         systemInstruction,
@@ -343,13 +335,12 @@ export const insightsDigest = async (req: Request, res: Response): Promise<void>
       averageAccuracyRate = 0,
       recoverySuccessCount = 0,
       avgSessionDuration = 0,
-      timeOfDayMinutes = { morning: 0, afternoon: 0, evening: 0 },
+      timeOfDayMinutes = { morning: 0, afternoon: 0, evening: 0, lateNight: 0 },
       dailyHistory = [],
       recentSessions = [],
       stalledTasks = [],
     } = req.body ?? {};
 
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
     const systemInstruction = `You are an empathetic, insightful ADHD executive-function coach reviewing a user's focus analytics dashboard.
 Your job is to translate their raw numbers into warm, plain-English self-awareness and practical coaching advice.
@@ -409,6 +400,7 @@ Schema:
         morning: Number(timeOfDayMinutes?.morning) || 0,
         afternoon: Number(timeOfDayMinutes?.afternoon) || 0,
         evening: Number(timeOfDayMinutes?.evening) || 0,
+        lateNight: Number(timeOfDayMinutes?.lateNight) || 0,
       },
       last7Days: safeDaily,
       recentSessions: safeSessions,
@@ -417,8 +409,7 @@ Schema:
 
     const userPrompt = `Here is the user's current ADHD Focus Coach analytics snapshot:\n${JSON.stringify(summaryPayload, null, 2)}\n\nGenerate a plain-English AI coaching digest and pattern summary. Return JSON only.`;
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
+    const response = await generateContentWithFallback({
       contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
       config: {
         systemInstruction,
@@ -506,7 +497,6 @@ export const decomposeMilestone = async (req: Request, res: Response): Promise<v
       ? existingTaskTitles.filter((t): t is string => typeof t === 'string' && t.trim().length > 0).slice(0, 20)
       : [];
 
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
     const systemInstruction = `You are an ADHD-friendly project coach. Your job is to decompose a single project milestone into 2–4 concrete, bite-sized, actionable focus tasks that eliminate overwhelm and make starting effortless.
 
@@ -552,8 +542,7 @@ Schema:
 
     const userPrompt = `${contextLines.join('\n')}\n\nBreak this milestone into 2–4 concrete ADHD-friendly focus tasks with tiny starter steps. Return JSON only.`;
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
+    const response = await generateContentWithFallback({
       contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
       config: {
         systemInstruction,
@@ -638,7 +627,6 @@ export const decomposeProject = async (req: Request, res: Response): Promise<voi
       ? existingMilestones.filter((m): m is string => typeof m === 'string' && m.trim().length > 0).slice(0, 15)
       : [];
 
-    const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
     const systemInstruction = `You are an ADHD-friendly project architect. Your job is to break a project into 3–5 clear, sequential, jargon-free milestones that build momentum from a low-friction start to finish.
 
@@ -663,8 +651,7 @@ Rules you MUST follow:
 
     const userPrompt = `${contextLines.join('\n')}\n\nGenerate 3–5 sequential, concrete milestones specifically tailored to this project. Return JSON only.`;
 
-    const response = await ai.models.generateContent({
-      model: 'gemini-2.5-flash',
+    const response = await generateContentWithFallback({
       contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
       config: {
         systemInstruction,

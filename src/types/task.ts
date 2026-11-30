@@ -88,6 +88,8 @@ export interface SharedParticipant {
   status: 'focusing' | 'paused' | 'break';
   taskDisplay: string;
   isPrivate: boolean;
+  camEnabled?: boolean;
+  micEnabled?: boolean;
   elapsedMinutes: number;
   joinedAt?: number;
 }
@@ -102,6 +104,7 @@ export interface ProductivityInsights {
     morning: number;
     afternoon: number;
     evening: number;
+    lateNight?: number;
   };
   dailyHistory: {
     date: string;

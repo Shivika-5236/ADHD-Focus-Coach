@@ -22,8 +22,8 @@ export const ProcessingFailedBanner: React.FC<ProcessingFailedBannerProps> = ({ 
     <div
       id="processing-failed-banner"
       style={{
-        background: 'var(--alert-subtle)',
-        border: '1px solid var(--color-alert)',
+        background: 'var(--warning-tint)',
+        border: '1px solid var(--warning-border)',
         borderRadius: 'var(--radius-md)',
         padding: '14px 16px',
         margin: '12px 0',
@@ -32,11 +32,11 @@ export const ProcessingFailedBanner: React.FC<ProcessingFailedBannerProps> = ({ 
         gap: '12px',
       }}
     >
-      <div style={{ color: 'var(--color-alert)', marginTop: '2px' }}>
+      <div style={{ color: 'var(--status-warning)', marginTop: '2px' }}>
         <AlertCircle size={20} />
       </div>
       <div style={{ flex: 1 }}>
-        <h4 style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--alert-text)', marginBottom: '2px' }}>
+        <h4 style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--status-warning)', marginBottom: '2px' }}>
           Step Breakdown Paused
         </h4>
         <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginBottom: '8px' }}>

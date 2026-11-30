@@ -3,7 +3,6 @@ import mongoose from 'mongoose';
 import Task from '../models/Task';
 import { AuthRequest } from '../middleware/auth';
 import { isDatabaseConnected } from '../utils/db';
-import { localStore, newLocalId, type LocalTask, type LocalTaskStep } from '../utils/localStore';
 
 const sanitizeSteps = (steps: unknown) => {
   if (!Array.isArray(steps)) return undefined;
@@ -23,23 +22,11 @@ const sanitizeSteps = (steps: unknown) => {
   });
 };
 
-const toLocalSteps = (steps: unknown): LocalTaskStep[] => {
-  const sanitized = sanitizeSteps(steps) || [];
-  return sanitized.map(s => ({
-    _id: typeof s._id === 'string' ? s._id : newLocalId(),
-    title: String(s.title),
-    isCompleted: Boolean(s.isCompleted),
-    isCurrent: Boolean(s.isCurrent),
-    estimatedMinutes: typeof s.estimatedMinutes === 'number' ? s.estimatedMinutes : 5,
-    position: typeof s.position === 'number' ? s.position : 0,
-  }));
-};
-
 // GET /api/v1/tasks
 export const getTasks = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     if (!isDatabaseConnected()) {
-      res.json(req.user?.id ? localStore.getTasks(req.user.id) : []);
+      res.status(503).json({ error: 'Database unavailable. Please ensure MongoDB is connected.' });
       return;
     }
     const tasks = await Task.find({ userId: req.user?.id }).sort({ createdAt: -1 });
@@ -59,19 +46,7 @@ export const createTask = async (req: AuthRequest, res: Response): Promise<void>
       return;
     }
     if (!isDatabaseConnected()) {
-      const task = localStore.createTask({
-        userId: req.user?.id || '',
-        title: String(title).trim(),
-        notes: notes || '',
-        isToday: isToday !== undefined ? Boolean(isToday) : true,
-        projectId: projectId || undefined,
-        plannedMinutes: plannedMinutes || 20,
-        priority: priority || 'medium',
-        steps: toLocalSteps(steps),
-        state: 'CAPTURED',
-        actualMinutes: 0,
-      });
-      res.status(201).json(task);
+      res.status(503).json({ error: 'Database unavailable. Please ensure MongoDB is connected.' });
       return;
     }
     const task = await Task.create({
@@ -106,16 +81,7 @@ export const updateTask = async (req: AuthRequest, res: Response): Promise<void>
     delete body.processingError;
 
     if (!isDatabaseConnected()) {
-      if (body.steps !== undefined) {
-        body.steps = toLocalSteps(body.steps);
-      }
-      const taskId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-      const task = localStore.updateTask(taskId, req.user?.id || '', body as Partial<LocalTask>);
-      if (!task) {
-        res.status(404).json({ error: 'Task not found' });
-        return;
-      }
-      res.json(task);
+      res.status(503).json({ error: 'Database unavailable. Please ensure MongoDB is connected.' });
       return;
     }
 
@@ -143,13 +109,7 @@ export const updateTask = async (req: AuthRequest, res: Response): Promise<void>
 export const deleteTask = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     if (!isDatabaseConnected()) {
-      const taskId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-      const deleted = localStore.deleteTask(taskId, req.user?.id || '');
-      if (!deleted) {
-        res.status(404).json({ error: 'Task not found' });
-        return;
-      }
-      res.json({ message: 'Task deleted successfully' });
+      res.status(503).json({ error: 'Database unavailable. Please ensure MongoDB is connected.' });
       return;
     }
     const task = await Task.findOneAndDelete({ _id: req.params.id, userId: req.user?.id });

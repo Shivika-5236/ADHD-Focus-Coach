@@ -79,30 +79,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
 
   return (
     <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        backgroundColor: 'rgba(27, 42, 74, 0.52)',
-        backdropFilter: 'blur(4px)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        zIndex: 1000,
-        padding: '16px',
-      }}
+      className="modal-overlay"
       onClick={onClose}
     >
       <div
-        className="glass-panel"
+        className="modal-content glass-panel"
         style={{
-          width: '100%',
           maxWidth: '440px',
-          background: 'var(--bg-surface)',
-          border: '1px solid var(--border-subtle)',
-          borderRadius: '16px',
           padding: '24px',
-          color: 'var(--text-primary)',
-          boxShadow: 'var(--shadow-elevation)',
         }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -113,13 +97,14 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                 width: '34px',
                 height: '34px',
                 borderRadius: '8px',
-                background: 'var(--color-primary)',
+                background: 'var(--primary-tint)',
+                border: '1px solid var(--primary-border)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
               }}
             >
-              <Sparkles size={18} color="var(--text-on-primary)" />
+              <Sparkles size={18} color="var(--accent-primary)" />
             </div>
             <h2 style={{ fontSize: '1.25rem', fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>
               {isAuthenticated ? 'Your Account' : isRegisterMode ? 'Create Account' : 'Welcome Back'}
@@ -127,12 +112,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
           </div>
           <button
             onClick={onClose}
+            className="btn btn-ghost"
             style={{
-              background: 'transparent',
-              border: 'none',
-              color: 'var(--text-secondary)',
-              cursor: 'pointer',
               padding: '4px',
+              minHeight: '32px',
             }}
           >
             <X size={20} />
@@ -142,9 +125,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
         {error && (
           <div
             style={{
-              background: 'var(--alert-subtle)',
-              border: '1px solid var(--color-alert)',
-              color: 'var(--alert-text)',
+              background: 'var(--warning-tint)',
+              border: '1px solid var(--warning-border)',
+              color: 'var(--status-warning)',
               padding: '10px 14px',
               borderRadius: '8px',
               marginBottom: '16px',
@@ -154,7 +137,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
               fontSize: '0.875rem',
             }}
           >
-            <AlertCircle size={16} color="var(--color-alert)" style={{ flexShrink: 0, marginTop: '2px' }} />
+            <AlertCircle size={16} color="var(--status-warning)" style={{ flexShrink: 0, marginTop: '2px' }} />
             <span>{error}</span>
           </div>
         )}
@@ -162,9 +145,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
         {successMsg && (
           <div
             style={{
-              background: 'var(--success-subtle)',
-              border: '1px solid var(--color-success)',
-              color: 'var(--success-text)',
+              background: 'var(--success-tint)',
+              border: '1px solid var(--success-border)',
+              color: 'var(--status-success)',
               padding: '10px 14px',
               borderRadius: '8px',
               marginBottom: '16px',
@@ -174,7 +157,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
               fontSize: '0.875rem',
             }}
           >
-            <CheckCircle2 size={16} color="var(--color-success)" style={{ flexShrink: 0 }} />
+            <CheckCircle2 size={16} color="var(--status-success)" style={{ flexShrink: 0 }} />
             <span>{successMsg}</span>
           </div>
         )}
@@ -195,7 +178,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                     width: '42px',
                     height: '42px',
                     borderRadius: '50%',
-                    background: 'var(--color-primary)',
+                    background: 'var(--accent-primary)',
                     color: 'var(--text-on-primary)',
                     display: 'flex',
                     alignItems: 'center',
@@ -214,9 +197,9 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
               <div
                 style={{
                   fontSize: '0.75rem',
-                  color: dbStatus === 'disconnected' ? 'var(--accent-text)' : 'var(--success-text)',
-                  background: dbStatus === 'disconnected' ? 'var(--accent-subtle)' : 'var(--success-subtle)',
-                  border: dbStatus === 'disconnected' ? '1px solid var(--color-accent)' : '1px solid var(--color-success)',
+                  color: dbStatus === 'disconnected' ? 'var(--status-warning)' : 'var(--status-success)',
+                  background: dbStatus === 'disconnected' ? 'var(--warning-tint)' : 'var(--success-tint)',
+                  border: dbStatus === 'disconnected' ? '1px solid var(--warning-border)' : '1px solid var(--success-border)',
                   padding: '6px 10px',
                   borderRadius: '6px',
                   display: 'flex',
@@ -229,12 +212,12 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                     width: '8px',
                     height: '8px',
                     borderRadius: '50%',
-                    background: dbStatus === 'disconnected' ? 'var(--color-accent)' : 'var(--color-success)',
+                    background: dbStatus === 'disconnected' ? 'var(--status-warning)' : 'var(--status-success)',
                   }}
                 />
                 {dbStatus === 'disconnected'
-                  ? 'Offline Local Mode (MongoDB Atlas Disconnected)'
-                  : 'Connected to MongoDB Atlas Cloud'}
+                  ? 'Offline Local Mode'
+                  : 'Cloud Sync Active'}
               </div>
             </div>
 
@@ -265,15 +248,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
             {dbStatus === 'disconnected' && !error && (
               <div
                 style={{
-                  background: 'var(--accent-subtle)',
-                  border: '1px solid var(--color-accent)',
-                  color: 'var(--accent-text)',
+                  background: 'var(--warning-tint)',
+                  border: '1px solid var(--warning-border)',
+                  color: 'var(--status-warning)',
                   padding: '8px 12px',
                   borderRadius: '8px',
                   fontSize: '0.8rem',
                 }}
               >
-                MongoDB Atlas is unreachable — accounts created here are saved locally on this device.
+                Cloud sync is currently offline — accounts created here are saved locally on this device.
               </div>
             )}
             {isRegisterMode && (
@@ -290,16 +273,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                   <input
                     type="text"
                     required
+                    className="input-text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Alex Smith"
                     style={{
-                      width: '100%',
                       padding: '10px 12px 10px 38px',
                       borderRadius: '8px',
-                      background: 'var(--bg-input)',
-                      border: '1px solid var(--border-subtle)',
-                      color: 'var(--text-primary)',
                       fontSize: '0.9rem',
                     }}
                   />
@@ -320,16 +300,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                 <input
                   type="email"
                   required
+                  className="input-text"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="alex@example.com"
                   style={{
-                    width: '100%',
                     padding: '10px 12px 10px 38px',
                     borderRadius: '8px',
-                    background: 'var(--bg-input)',
-                    border: '1px solid var(--border-subtle)',
-                    color: 'var(--text-primary)',
                     fontSize: '0.9rem',
                   }}
                 />
@@ -349,16 +326,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                 <input
                   type="password"
                   required
+                  className="input-text"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
                   style={{
-                    width: '100%',
                     padding: '10px 12px 10px 38px',
                     borderRadius: '8px',
-                    background: 'var(--bg-input)',
-                    border: '1px solid var(--border-subtle)',
-                    color: 'var(--text-primary)',
                     fontSize: '0.9rem',
                   }}
                 />
@@ -404,7 +378,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                 width: '100%',
               }}
             >
-              <Sparkles size={16} color="var(--color-accent)" /> Continue with Instant Guest Account
+              <Sparkles size={16} color="var(--accent-priority)" /> Continue with Instant Guest Account
             </button>
 
             <div style={{ textAlign: 'center', marginTop: '10px' }}>
@@ -417,7 +391,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose }) => {
                 style={{
                   background: 'transparent',
                   border: 'none',
-                  color: 'var(--primary-text)',
+                  color: 'var(--accent-primary)',
                   fontSize: '0.825rem',
                   cursor: 'pointer',
                   textDecoration: 'underline',

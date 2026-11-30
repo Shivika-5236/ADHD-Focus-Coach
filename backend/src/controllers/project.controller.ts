@@ -3,7 +3,6 @@ import mongoose from 'mongoose';
 import Project from '../models/Project';
 import { AuthRequest } from '../middleware/auth';
 import { isDatabaseConnected } from '../utils/db';
-import { localStore, newLocalId, type LocalMilestone, type LocalProject } from '../utils/localStore';
 
 const sanitizeMilestones = (milestones: unknown) => {
   if (!Array.isArray(milestones)) return undefined;
@@ -22,22 +21,11 @@ const sanitizeMilestones = (milestones: unknown) => {
   });
 };
 
-const toLocalMilestones = (milestones: unknown): LocalMilestone[] => {
-  const sanitized = sanitizeMilestones(milestones) || [];
-  return sanitized.map(m => ({
-    _id: typeof m._id === 'string' ? m._id : newLocalId(),
-    title: String(m.title),
-    order: typeof m.order === 'number' ? m.order : 1,
-    taskIds: Array.isArray(m.taskIds) ? m.taskIds.map(String) : [],
-    isNextActionable: Boolean(m.isNextActionable),
-  }));
-};
-
 // GET /api/v1/projects
 export const getProjects = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     if (!isDatabaseConnected()) {
-      res.json(req.user?.id ? localStore.getProjects(req.user.id) : []);
+      res.status(503).json({ error: 'Database unavailable. Please ensure MongoDB is connected.' });
       return;
     }
     const projects = await Project.find({ userId: req.user?.id }).sort({ createdAt: -1 });
@@ -62,14 +50,7 @@ export const createProject = async (req: AuthRequest, res: Response): Promise<vo
       { title: 'Review & Finalize', order: 3, taskIds: [], isNextActionable: false },
     ];
     if (!isDatabaseConnected()) {
-      const project = localStore.createProject({
-        userId: req.user?.id || '',
-        name: String(name).trim(),
-        description: description || '',
-        color: color || '#10b981',
-        milestones: toLocalMilestones(defaultMilestones),
-      });
-      res.status(201).json(project);
+      res.status(503).json({ error: 'Database unavailable. Please ensure MongoDB is connected.' });
       return;
     }
     const project = await Project.create({
@@ -98,16 +79,7 @@ export const updateProject = async (req: AuthRequest, res: Response): Promise<vo
     delete body.dependencies;
 
     if (!isDatabaseConnected()) {
-      if (body.milestones !== undefined) {
-        body.milestones = toLocalMilestones(body.milestones);
-      }
-      const projectId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-      const project = localStore.updateProject(projectId, req.user?.id || '', body as Partial<LocalProject>);
-      if (!project) {
-        res.status(404).json({ error: 'Project not found' });
-        return;
-      }
-      res.json(project);
+      res.status(503).json({ error: 'Database unavailable. Please ensure MongoDB is connected.' });
       return;
     }
 
@@ -135,13 +107,7 @@ export const updateProject = async (req: AuthRequest, res: Response): Promise<vo
 export const deleteProject = async (req: AuthRequest, res: Response): Promise<void> => {
   try {
     if (!isDatabaseConnected()) {
-      const projectId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-      const deleted = localStore.deleteProject(projectId, req.user?.id || '');
-      if (!deleted) {
-        res.status(404).json({ error: 'Project not found' });
-        return;
-      }
-      res.json({ message: 'Project deleted successfully' });
+      res.status(503).json({ error: 'Database unavailable. Please ensure MongoDB is connected.' });
       return;
     }
     const project = await Project.findOneAndDelete({ _id: req.params.id, userId: req.user?.id });
@@ -165,13 +131,7 @@ export const addMilestone = async (req: AuthRequest, res: Response): Promise<voi
       return;
     }
     if (!isDatabaseConnected()) {
-      const projectId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-      const project = localStore.addMilestone(projectId, req.user?.id || '', String(title));
-      if (!project) {
-        res.status(404).json({ error: 'Project not found' });
-        return;
-      }
-      res.json(project);
+      res.status(503).json({ error: 'Database unavailable. Please ensure MongoDB is connected.' });
       return;
     }
     const project = await Project.findOne({ _id: req.params.id, userId: req.user?.id });

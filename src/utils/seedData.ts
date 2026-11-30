@@ -16,6 +16,7 @@ export const INITIAL_INSIGHTS: ProductivityInsights = {
     morning: 0,
     afternoon: 0,
     evening: 0,
+    lateNight: 0,
   },
   dailyHistory: [],
 };

@@ -19,8 +19,8 @@ interface ScaffoldedStepDraft {
 
 const PRIORITY_OPTIONS: { value: 'low' | 'medium' | 'high'; label: string; activeBg: string; activeColor: string; activeBorder: string }[] = [
   { value: 'low', label: 'Low', activeBg: 'var(--bg-surface)', activeColor: 'var(--text-primary)', activeBorder: 'var(--border-subtle)' },
-  { value: 'medium', label: 'Medium', activeBg: 'var(--accent-subtle)', activeColor: 'var(--accent-text)', activeBorder: 'var(--color-accent)' },
-  { value: 'high', label: 'High', activeBg: 'var(--alert-subtle)', activeColor: 'var(--alert-text)', activeBorder: 'var(--color-alert)' },
+  { value: 'medium', label: 'Medium', activeBg: 'var(--priority-tint)', activeColor: 'var(--accent-priority)', activeBorder: 'var(--priority-border)' },
+  { value: 'high', label: 'High', activeBg: 'var(--warning-tint)', activeColor: 'var(--status-warning)', activeBorder: 'var(--warning-border)' },
 ];
 
 const MINUTE_PRESETS = [10, 20, 30, 45, 60];
@@ -178,8 +178,9 @@ const QuickCaptureModalBody: React.FC<{ onClose: () => void; onTaskCreated?: (ta
                 width: '34px',
                 height: '34px',
                 borderRadius: '10px',
-                background: 'var(--primary-subtle)',
-                color: 'var(--color-primary)',
+                background: 'var(--primary-tint)',
+                border: '1px solid var(--primary-border)',
+                color: 'var(--accent-primary)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -209,8 +210,8 @@ const QuickCaptureModalBody: React.FC<{ onClose: () => void; onTaskCreated?: (ta
         {/* AI Brain-Dump & Auto-Scaffolding Panel */}
         <div
           style={{
-            background: 'var(--primary-subtle)',
-            border: '1px solid var(--primary-border)',
+            background: 'var(--bg-surface-elevated)',
+            border: '1px solid var(--border-subtle)',
             borderRadius: 'var(--radius-md)',
             padding: '12px 14px',
             marginBottom: '16px',
@@ -225,13 +226,13 @@ const QuickCaptureModalBody: React.FC<{ onClose: () => void; onTaskCreated?: (ta
                 gap: '6px',
                 fontSize: '0.82rem',
                 fontWeight: 600,
-                color: 'var(--primary-text)',
+                color: 'var(--accent-primary)',
               }}
             >
               <Sparkles size={14} />
               AI Brain-Dump
             </label>
-            <span style={{ fontSize: '0.72rem', color: 'var(--primary-text)' }}>
+            <span style={{ fontSize: '0.72rem', color: 'var(--text-secondary)' }}>
               Unorganized thought → clean task
             </span>
           </div>
@@ -253,8 +254,6 @@ const QuickCaptureModalBody: React.FC<{ onClose: () => void; onTaskCreated?: (ta
               resize: 'vertical',
               fontSize: '0.86rem',
               padding: '9px 12px',
-              background: 'var(--bg-input)',
-              borderColor: 'var(--primary-border)',
             }}
           />
 
@@ -268,30 +267,27 @@ const QuickCaptureModalBody: React.FC<{ onClose: () => void; onTaskCreated?: (ta
               flexWrap: 'wrap',
             }}
           >
-            <div style={{ fontSize: '0.74rem', color: 'var(--primary-text)', display: 'flex', alignItems: 'center', gap: '5px' }}>
+            <div style={{ fontSize: '0.74rem', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: '5px' }}>
               {wasParsed ? (
-                <span style={{ color: 'var(--success-text)', fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                  <CheckCircle2 size={13} color="var(--color-success)" />
+                <span style={{ color: 'var(--status-success)', fontWeight: 500, display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                  <CheckCircle2 size={13} color="var(--status-success)" />
                   Auto-scaffolded! Review or tweak below.
                 </span>
               ) : (
-                <span style={{ color: 'var(--text-secondary)' }}>Tip: Press ⌘↵ / Ctrl↵ to parse</span>
+                <span>Tip: Press ⌘↵ / Ctrl↵ to parse</span>
               )}
             </div>
 
             <button
               id="ai-parse-brain-dump-btn"
               type="button"
-              className="btn"
+              className="btn btn-secondary btn-sm"
               onClick={handleAIParse}
               disabled={!parseSource || isParsing}
               style={{
                 padding: '6px 14px',
                 fontSize: '0.82rem',
                 borderRadius: 'var(--radius-sm)',
-                background: !parseSource || isParsing ? 'var(--border-subtle)' : 'var(--color-primary)',
-                color: !parseSource || isParsing ? 'var(--text-muted)' : 'var(--text-on-primary)',
-                cursor: !parseSource || isParsing ? 'not-allowed' : 'pointer',
               }}
             >
               {isParsing ? (
@@ -301,7 +297,7 @@ const QuickCaptureModalBody: React.FC<{ onClose: () => void; onTaskCreated?: (ta
                 </>
               ) : (
                 <>
-                  <Sparkles size={14} />
+                  <Sparkles size={14} color="var(--accent-primary)" />
                   AI Parse
                 </>
               )}
@@ -315,9 +311,9 @@ const QuickCaptureModalBody: React.FC<{ onClose: () => void; onTaskCreated?: (ta
                 marginTop: '8px',
                 padding: '8px 10px',
                 borderRadius: 'var(--radius-sm)',
-                background: 'var(--alert-subtle)',
-                border: '1px solid var(--color-alert)',
-                color: 'var(--alert-text)',
+                background: 'var(--warning-tint)',
+                border: '1px solid var(--warning-border)',
+                color: 'var(--status-warning)',
                 fontSize: '0.78rem',
                 display: 'flex',
                 alignItems: 'center',
@@ -335,7 +331,7 @@ const QuickCaptureModalBody: React.FC<{ onClose: () => void; onTaskCreated?: (ta
                 style={{
                   fontSize: '0.75rem',
                   fontWeight: 600,
-                  color: 'var(--alert-text)',
+                  color: 'var(--status-warning)',
                   textDecoration: 'underline',
                   flexShrink: 0,
                 }}
@@ -477,9 +473,9 @@ const QuickCaptureModalBody: React.FC<{ onClose: () => void; onTaskCreated?: (ta
                           borderRadius: 'var(--radius-sm)',
                           fontSize: '0.74rem',
                           fontWeight: isSelected ? 600 : 500,
-                          background: isSelected ? 'var(--primary-subtle)' : 'var(--bg-surface-elevated)',
-                          color: isSelected ? 'var(--primary-text)' : 'var(--text-secondary)',
-                          border: `1px solid ${isSelected ? 'var(--color-primary)' : 'var(--border-subtle)'}`,
+                          background: isSelected ? 'var(--primary-tint)' : 'var(--bg-surface-elevated)',
+                          color: isSelected ? 'var(--accent-primary)' : 'var(--text-secondary)',
+                          border: `1px solid ${isSelected ? 'var(--accent-primary)' : 'var(--border-subtle)'}`,
                         }}
                       >
                         {mins}m
@@ -522,7 +518,7 @@ const QuickCaptureModalBody: React.FC<{ onClose: () => void; onTaskCreated?: (ta
                 type="checkbox"
                 checked={isToday}
                 onChange={e => setIsToday(e.target.checked)}
-                style={{ accentColor: 'var(--color-primary)', width: '16px', height: '16px' }}
+                style={{ accentColor: 'var(--accent-primary)', width: '16px', height: '16px' }}
               />
               <label htmlFor="quick-task-today-checkbox" style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
                 Add to Today's Focus
@@ -550,7 +546,7 @@ const QuickCaptureModalBody: React.FC<{ onClose: () => void; onTaskCreated?: (ta
                 }}
               >
                 <span style={{ fontSize: '0.78rem', fontWeight: 600, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '5px' }}>
-                  <Sparkles size={13} color="var(--color-primary)" />
+                  <Sparkles size={13} color="var(--accent-primary)" />
                   Auto-Scaffolded Starter Steps ({scaffoldedSteps.length})
                 </span>
                 <button
@@ -583,18 +579,7 @@ const QuickCaptureModalBody: React.FC<{ onClose: () => void; onTaskCreated?: (ta
                       {step.title}
                     </span>
                     {idx === 0 && (
-                      <span
-                        style={{
-                          fontSize: '0.68rem',
-                          fontWeight: 600,
-                          padding: '2px 6px',
-                          borderRadius: 'var(--radius-full)',
-                          background: 'var(--accent-subtle)',
-                          color: 'var(--accent-text)',
-                          border: '1px solid var(--color-accent)',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
+                      <span className="badge badge-planned" style={{ fontSize: '0.68rem', padding: '1px 6px' }}>
                         Starter
                       </span>
                     )}
@@ -629,7 +614,7 @@ const QuickCaptureModalBody: React.FC<{ onClose: () => void; onTaskCreated?: (ta
             Captured tasks start in <strong>CAPTURED</strong> state. You can adjust steps or duration anytime.
           </div>
 
-          {/* Submit */}
+          {/* Submit — single primary CTA in modal */}
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '10px', marginTop: '4px' }}>
             <button
               id="cancel-quick-capture-btn"
