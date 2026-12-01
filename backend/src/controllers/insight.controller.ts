@@ -172,7 +172,7 @@ export const saveDigest = async (req: AuthRequest, res: Response): Promise<void>
           generatedAt: resolvedGeneratedAt,
         },
       },
-      { new: true, upsert: true, runValidators: true }
+      { returnDocument: 'after', upsert: true, runValidators: true }
     );
 
     res.json({

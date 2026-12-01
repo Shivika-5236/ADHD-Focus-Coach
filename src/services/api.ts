@@ -315,6 +315,31 @@ export const api = {
       }>(res);
     },
 
+    summarizeBrainDump: async (data: {
+      rawText: string;
+      projects?: { id: string; name: string }[];
+    }) => {
+      const res = await fetch(`${API_BASE}/ai/summarize-brain-dump`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      });
+      return handleResponse<{
+        title: string;
+        summary: string;
+        keyThemes: string[];
+        tasks: {
+          title: string;
+          notes: string;
+          priority: 'low' | 'medium' | 'high';
+          plannedMinutes: number;
+          isToday: boolean;
+          suggestedProjectId?: string;
+          steps: { title: string; estimatedMinutes: number; isCurrent: boolean }[];
+        }[];
+      }>(res);
+    },
+
     insightsDigest: async (data: {
       totalFocusMinutes: number;
       completedTasksCount: number;
@@ -386,6 +411,47 @@ export const api = {
       return handleResponse<{
         milestones: { title: string }[];
       }>(res);
+    },
+  },
+
+  brainDumps: {
+    getAll: async () => {
+      const res = await fetch(`${API_BASE}/brain-dumps`, {
+        headers: authHeaders(),
+      });
+      return handleResponse<any[]>(res);
+    },
+    create: async (data: {
+      title?: string;
+      rawText: string;
+      inputMode: 'typed' | 'voice' | 'mixed';
+      summary?: string;
+      keyThemes?: string[];
+      extractedTasks?: any[];
+      aiStatus?: 'pending' | 'completed' | 'failed';
+      aiError?: string;
+    }) => {
+      const res = await fetch(`${API_BASE}/brain-dumps`, {
+        method: 'POST',
+        headers: authHeaders(),
+        body: JSON.stringify(data),
+      });
+      return handleResponse<any>(res);
+    },
+    update: async (id: string, updates: Record<string, unknown>) => {
+      const res = await fetch(`${API_BASE}/brain-dumps/${id}`, {
+        method: 'PUT',
+        headers: authHeaders(),
+        body: JSON.stringify(updates),
+      });
+      return handleResponse<any>(res);
+    },
+    delete: async (id: string) => {
+      const res = await fetch(`${API_BASE}/brain-dumps/${id}`, {
+        method: 'DELETE',
+        headers: authHeaders(),
+      });
+      return handleResponse<{ message: string }>(res);
     },
   },
 

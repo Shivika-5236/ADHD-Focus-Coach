@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import {
   Calendar,
+  Brain,
   FolderKanban,
   PlayCircle,
   BarChart2,
@@ -15,7 +16,7 @@ import { useAuth } from '../context/AuthContext';
 import { AuthModal } from './AuthModal';
 import { applyTheme, getStoredTheme, resolveTheme, THEME_CHANGE_EVENT, type ThemePreference } from '../utils/theme';
 
-export type NavTab = 'today' | 'projects' | 'focus' | 'insights' | 'shared' | 'settings';
+export type NavTab = 'today' | 'brain-dump' | 'projects' | 'focus' | 'insights' | 'shared' | 'settings';
 
 interface SidebarProps {
   currentTab: NavTab;
@@ -48,6 +49,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ currentTab, setCurrentTab }) =
 
   const navItems: { id: NavTab; label: string; icon: React.ReactNode }[] = [
     { id: 'today', label: 'Today', icon: <Calendar size={18} /> },
+    { id: 'brain-dump', label: 'Brain Dump', icon: <Brain size={18} /> },
     { id: 'projects', label: 'Projects', icon: <FolderKanban size={18} /> },
     { id: 'focus', label: 'Focus', icon: <PlayCircle size={18} /> },
     { id: 'insights', label: 'Insights', icon: <BarChart2 size={18} /> },

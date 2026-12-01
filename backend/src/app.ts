@@ -8,6 +8,7 @@ import focusSessionRoutes from './routes/focusSession.routes';
 import insightRoutes from './routes/insight.routes';
 import chatRoutes from './routes/chat.routes';
 import aiRoutes from './routes/ai.routes';
+import brainDumpRoutes from './routes/brainDump.routes';
 import { getActiveRooms } from './websocket/focusRoom';
 import { getDatabaseError, isDatabaseConnected } from './utils/db';
 // import { errorHandler } from './middleware/errorHandler';
@@ -26,6 +27,7 @@ app.use('/api/v1/focus-sessions', focusSessionRoutes);
 app.use('/api/v1/insights', insightRoutes);
 app.use('/api/v1/chat', chatRoutes);
 app.use('/api/v1/ai', aiRoutes);
+app.use('/api/v1/brain-dumps', brainDumpRoutes);
 
 app.get('/api/v1/focus-rooms', (_req, res) => {
   res.json({ success: true, data: getActiveRooms() });

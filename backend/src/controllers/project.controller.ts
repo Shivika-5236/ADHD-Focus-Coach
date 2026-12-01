@@ -90,7 +90,7 @@ export const updateProject = async (req: AuthRequest, res: Response): Promise<vo
     const project = await Project.findOneAndUpdate(
       { _id: req.params.id, userId: req.user?.id },
       { $set: body },
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     );
     if (!project) {
       res.status(404).json({ error: 'Project not found' });

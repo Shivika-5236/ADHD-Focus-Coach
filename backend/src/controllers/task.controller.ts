@@ -92,7 +92,7 @@ export const updateTask = async (req: AuthRequest, res: Response): Promise<void>
     const task = await Task.findOneAndUpdate(
       { _id: req.params.id, userId: req.user?.id },
       { $set: body },
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     );
     if (!task) {
       res.status(404).json({ error: 'Task not found' });

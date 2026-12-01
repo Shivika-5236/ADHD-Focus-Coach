@@ -113,3 +113,35 @@ export interface ProductivityInsights {
     tasksDone: number;
   }[];
 }
+
+export interface BrainDumpStepDraft {
+  title: string;
+  estimatedMinutes: number;
+  isCurrent: boolean;
+}
+
+export interface BrainDumpExtractedTask {
+  id: string;
+  title: string;
+  notes: string;
+  priority: 'low' | 'medium' | 'high';
+  plannedMinutes: number;
+  isToday: boolean;
+  suggestedProjectId?: string;
+  steps: BrainDumpStepDraft[];
+  addedTaskId?: string;
+}
+
+export interface BrainDumpNote {
+  id: string;
+  title: string;
+  rawText: string;
+  inputMode: 'typed' | 'voice' | 'mixed';
+  summary?: string;
+  keyThemes: string[];
+  extractedTasks: BrainDumpExtractedTask[];
+  aiStatus: 'pending' | 'completed' | 'failed';
+  aiError?: string;
+  createdAt: string;
+  updatedAt: string;
+}

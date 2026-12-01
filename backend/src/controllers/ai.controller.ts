@@ -702,3 +702,197 @@ Rules you MUST follow:
   }
 };
 
+interface BrainDumpExtractedTask {
+  title: string;
+  notes: string;
+  priority: 'low' | 'medium' | 'high';
+  plannedMinutes: number;
+  isToday: boolean;
+  suggestedProjectId?: string;
+  steps: BreakdownStep[];
+}
+
+interface SummarizeBrainDumpResponse {
+  title: string;
+  summary: string;
+  keyThemes: string[];
+  tasks: BrainDumpExtractedTask[];
+}
+
+// POST /api/v1/ai/summarize-brain-dump
+// Body: { rawText: string, projects?: { id: string; name: string }[] }
+// Returns: SummarizeBrainDumpResponse
+export const summarizeBrainDump = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { rawText, projects } = req.body;
+
+    if (!rawText || typeof rawText !== 'string' || !rawText.trim()) {
+      res.status(400).json({ error: 'Please provide brain dump text to summarize.' });
+      return;
+    }
+
+    const validProjects: { id: string; name: string }[] = Array.isArray(projects)
+      ? projects
+          .filter(
+            (p): p is { id: string; name: string } =>
+              Boolean(p && typeof p.id === 'string' && typeof p.name === 'string')
+          )
+          .slice(0, 30)
+      : [];
+
+    const systemInstruction = `You are a calm, ADHD-friendly executive function coach. The user has just done a free-form brain dump (by typing or speaking) containing unstructured thoughts, feelings, reminders, or to-dos.
+
+Your job is to:
+1. Give the note a short, calm "title" (3–7 words).
+2. Write a clear, reassuring "summary" (1–3 concise sentences) that captures the essence of what's on their mind and reduces mental clutter.
+3. Extract 1–4 short "keyThemes" (1–2 word tags like "Work", "Errands", "Admin", "Health", "Ideas").
+4. Break any actionable items in the brain dump into 0–6 concrete, distinct "tasks" the user can add to their planner now or later.
+   - If the dump has multiple distinct action items, create separate tasks for each one.
+   - If the dump is purely emotional/reflective with no clear action, you may return an empty "tasks" array or 1 gentle grounding task if appropriate.
+   - For each task:
+     - "title": Crisp action-oriented title (imperative verb first, 4–12 words).
+     - "notes": Brief helpful context from the dump (1–2 sentences, or "").
+     - "priority": Strictly "low", "medium", or "high".
+     - "plannedMinutes": Realistic ADHD-friendly focus estimate in minutes (integer 5–180, preferably multiple of 5).
+     - "isToday": Boolean. False if clearly deferred ("next week", "someday", "later"), otherwise true.
+     - "suggestedProjectId": Exact matching project "id" from the provided list if clearly relevant, otherwise null.
+     - "steps": 2–4 concrete micro-steps. Step 1 MUST be a ≤2-minute zero-resistance starter action with "isCurrent": true; all other steps have "isCurrent": false.
+
+Return ONLY valid JSON matching this exact schema. No markdown, no extra commentary.
+Schema:
+{
+  "title": string,
+  "summary": string,
+  "keyThemes": string[],
+  "tasks": [
+    {
+      "title": string,
+      "notes": string,
+      "priority": "low" | "medium" | "high",
+      "plannedMinutes": number,
+      "isToday": boolean,
+      "suggestedProjectId": string | null,
+      "steps": [
+        { "title": string, "estimatedMinutes": number, "isCurrent": boolean }
+      ]
+    }
+  ]
+}`;
+
+    const projectContext =
+      validProjects.length > 0
+        ? `\nAvailable user projects:\n${validProjects.map(p => `- id: "${p.id}", name: "${p.name}"`).join('\n')}`
+        : '';
+
+    const userPrompt = `Brain dump note:\n"""\n${rawText.trim()}\n"""${projectContext}\n\nSummarize this brain dump and break out any actionable tasks. Return JSON only.`;
+
+    const response = await generateContentWithFallback({
+      contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+      config: {
+        systemInstruction,
+        responseMimeType: 'application/json',
+      },
+    });
+
+    const rawResponseText = response.text ?? '';
+    let parsed: Record<string, unknown>;
+    try {
+      parsed = JSON.parse(rawResponseText);
+    } catch {
+      const cleaned = rawResponseText.replace(/```json/g, '').replace(/```/g, '').trim();
+      try {
+        parsed = JSON.parse(cleaned);
+      } catch {
+        console.error('AI summarizeBrainDump: failed to parse JSON:', rawResponseText);
+        res.status(500).json({ error: 'AI returned an unexpected format. Please retry.' });
+        return;
+      }
+    }
+
+    const fallbackTitle = rawText.trim().split(/[\n.!?]/)[0].trim().slice(0, 60) || 'Brain Dump Note';
+    const title =
+      typeof parsed.title === 'string' && parsed.title.trim()
+        ? parsed.title.trim()
+        : fallbackTitle;
+
+    const summary =
+      typeof parsed.summary === 'string' && parsed.summary.trim()
+        ? parsed.summary.trim()
+        : rawText.trim().slice(0, 220);
+
+    const keyThemes = Array.isArray(parsed.keyThemes)
+      ? parsed.keyThemes
+          .filter((t): t is string => typeof t === 'string' && t.trim().length > 0)
+          .map(t => t.trim())
+          .slice(0, 4)
+      : [];
+
+    const validProjectIds = new Set(validProjects.map(p => p.id));
+    const rawTasks = Array.isArray(parsed.tasks) ? parsed.tasks : [];
+
+    const tasks: BrainDumpExtractedTask[] = rawTasks
+      .filter((t): t is Record<string, unknown> => Boolean(t && typeof t === 'object'))
+      .slice(0, 8)
+      .map(t => {
+        const rawPriority = typeof t.priority === 'string' ? t.priority.toLowerCase().trim() : '';
+        const priority: 'low' | 'medium' | 'high' =
+          rawPriority === 'low' || rawPriority === 'medium' || rawPriority === 'high'
+            ? rawPriority
+            : 'medium';
+
+        const rawMinutes = typeof t.plannedMinutes === 'number' ? t.plannedMinutes : Number(t.plannedMinutes);
+        const plannedMinutes =
+          Number.isFinite(rawMinutes) && rawMinutes > 0
+            ? Math.min(180, Math.max(5, Math.round(rawMinutes)))
+            : 20;
+
+        const isToday = typeof t.isToday === 'boolean' ? t.isToday : true;
+
+        const suggestedProjectId =
+          typeof t.suggestedProjectId === 'string' && validProjectIds.has(t.suggestedProjectId)
+            ? t.suggestedProjectId
+            : undefined;
+
+        const rawSteps = Array.isArray(t.steps) ? t.steps : [];
+        const steps: BreakdownStep[] = rawSteps
+          .filter((s): s is Record<string, unknown> => Boolean(s && typeof s === 'object'))
+          .slice(0, 5)
+          .map((s, idx) => {
+            const est = typeof s.estimatedMinutes === 'number' ? s.estimatedMinutes : Number(s.estimatedMinutes);
+            return {
+              title: typeof s.title === 'string' && s.title.trim() ? s.title.trim() : `Step ${idx + 1}`,
+              estimatedMinutes: Number.isFinite(est) && est > 0 ? Math.min(60, Math.max(1, Math.round(est))) : idx === 0 ? 2 : 5,
+              isCurrent: idx === 0,
+            };
+          });
+
+        const taskItem: BrainDumpExtractedTask = {
+          title: typeof t.title === 'string' && t.title.trim() ? t.title.trim() : 'Follow-up Task',
+          notes: typeof t.notes === 'string' ? t.notes.trim() : '',
+          priority,
+          plannedMinutes,
+          isToday,
+          steps,
+        };
+
+        if (suggestedProjectId) {
+          taskItem.suggestedProjectId = suggestedProjectId;
+        }
+
+        return taskItem;
+      });
+
+    const result: SummarizeBrainDumpResponse = {
+      title,
+      summary,
+      keyThemes,
+      tasks,
+    };
+
+    res.json(result);
+  } catch (error) {
+    console.error('AI summarizeBrainDump error:', error);
+    res.status(500).json({ error: 'Could not summarize this brain dump right now. Please retry.' });
+  }
+};
+

@@ -3,6 +3,7 @@ import {
   breakdown,
   unstick,
   parseBrainDump,
+  summarizeBrainDump,
   insightsDigest,
   decomposeMilestone,
   decomposeProject,
@@ -18,6 +19,9 @@ router.post('/unstick', unstick);
 
 // POST /api/v1/ai/parse-brain-dump — no auth required
 router.post('/parse-brain-dump', parseBrainDump);
+
+// POST /api/v1/ai/summarize-brain-dump — no auth required
+router.post('/summarize-brain-dump', summarizeBrainDump);
 
 // POST /api/v1/ai/insights-digest — no auth required
 router.post('/insights-digest', insightsDigest);

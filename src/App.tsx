@@ -3,6 +3,7 @@ import { AuthProvider } from './context/AuthContext';
 import { TaskProvider, useTaskContext } from './context/TaskContext';
 import { Sidebar, type NavTab } from './components/Sidebar';
 import { TodayDashboard } from './components/TodayDashboard';
+import { BrainDumpView } from './components/BrainDumpView';
 import { QuickCaptureModal } from './components/QuickCaptureModal';
 import { TaskDetailDrawer } from './components/TaskDetailDrawer';
 import { ProjectMap } from './components/ProjectMap';
@@ -114,6 +115,10 @@ const MainLayout: React.FC = () => {
             onOpenQuickCapture={() => setIsQuickCaptureOpen(true)}
             onStartFocus={() => setCurrentTab('focus')}
           />
+        )}
+
+        {currentTab === 'brain-dump' && (
+          <BrainDumpView onOpenTaskDetail={id => openTaskDrawer(id)} />
         )}
 
         {currentTab === 'projects' && (
